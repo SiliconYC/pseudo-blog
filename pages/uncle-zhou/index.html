@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#fff9ec">
+  <title>周峰叔叔的不靠谱美食推荐</title>
+  <meta name="description" content="跟着周峰叔叔，从厦门的沙茶面吃到上海的红烧肉。按城市翻店、收藏想吃的，复制地址就能出发。">
+  <link rel="icon" href="icon.svg">
+  <link rel="preload" as="font" href="title.ttf" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="places.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <svg aria-hidden="true" class="sprites" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="heart" viewBox="0 0 24 24"><path d="M20.5 5.6a5.5 5.5 0 0 0-8.5.8 5.5 5.5 0 0 0-8.5-.8C.1 9.3 2.6 14 6.4 17.1L12 21l5.6-3.9C21.4 14 23.9 9.3 20.5 5.6Z"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/></symbol>
+    <symbol id="nav" viewBox="0 0 24 24"><path d="M21 3 3 10.7l8 2.3 2.3 8Z"/></symbol>
+    <symbol id="dice" viewBox="0 0 24 24"><g transform="rotate(-14 12 12)"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 8h.1M16 16h.1M12 12h.1M8 16h.1M16 8h.1" stroke-width="3"/></g></symbol>
+    <symbol id="up" viewBox="0 0 24 24"><path d="M12 21V4m-8 8 8-8 8 8"/></symbol>
+    <symbol id="x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M5 5h14v14"/></symbol>
+  </svg>
+  <header class="hero wrap">
+    <div class="intro">
+      <div class="eyebrow" lang="en">Uncle Zhou’s Food Guide</div>
+      <h1>周峰叔叔的<br><em>不靠谱<svg viewBox="0 0 200 15" aria-hidden="true"><path d="M2 12Q80 -2 196 5Q207 8 186 9Q72 8 2 15Z"/></svg></em>美食推荐</h1>
+      <p>八座城，四十五家店。<span>好不好吃，你说了算！</span></p>
+    </div>
+    <img class="uncle" src="images/zhou.webp" width="1080" height="540" alt="周峰叔叔捧着一桌好菜，挑起一筷子面" fetchpriority="high">
+  </header>
+  <div class="tools">
+    <div class="wrap toolbar">
+      <label class="find"><svg class="i"><use href="#search"/></svg><input id="q" type="search" placeholder="搜店名、菜品或地址" aria-label="搜店名、菜品或地址" autocomplete="off" enterkeyhint="search"></label>
+      <button id="random"><svg class="i"><use href="#dice"/></svg>随便吃</button>
+      <button id="saved" aria-pressed="false"><svg class="i"><use href="#heart"/></svg>想吃<span id="count"></span></button>
+      <nav aria-label="按城市筛选" id="cities"></nav>
+    </div>
+  </div>
+  <main class="wrap">
+    <div id="result" role="status"></div>
+    <div id="cards"></div>
+    <div id="empty" hidden><h2></h2><p></p><button class="solid" id="reset">浏览全部</button></div>
+    <details id="lost">
+      <summary>还没找到的店 <span>4 条线索</span></summary>
+      <ul>
+        <li><b>八合里牛肉火锅</b> 没记下分店，可能就是汕头总店。</li>
+        <li><b>如意面馆</b> 同名店太多，城市也没记下。</li>
+        <li><b>老院子重庆老火锅</b> 可能在云南丽江一带，具体位置待确认。</li>
+        <li><b>还有一家</b> 没有留下店名或地址。</li>
+      </ul>
+    </details>
+  </main>
+  <footer class="wrap">人均价格仅供参考，老店出发前记得确认营业情况。<br>食评为公开资料摘编，点击可查看原文。想吃清单保存在当前浏览器。<br>店铺照片来自原食单，插图为 AI 绘制的菜品示意。</footer>
+  <button id="top" aria-label="回到顶部" hidden><svg class="i"><use href="#up"/></svg></button>
+  <div id="toast" role="status"></div>
+  <dialog id="manual">
+    <h2>长按复制地址</h2>
+    <textarea readonly aria-label="详细地址" rows="4"></textarea>
+    <form method="dialog"><button class="solid">关闭</button></form>
+  </dialog>
+</body>
+</html>

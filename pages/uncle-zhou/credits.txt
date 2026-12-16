@@ -1,0 +1,8 @@
+周峰叔叔的不靠谱美食推荐 · 素材说明
+
+images/*.jpg 为委托人提供的美食清单中的菜品与店面照片，版权归各原权利人所有，不包含在代码的 MIT 许可中。
+images/*.webp 为本项目生成的虚构人物及菜品示意插画，不是门店实拍。
+title.ttf 为 Ma Shan Zheng 的标题用字子集，来自 Google Fonts，采用 SIL Open Font License 1.1，见 OFL.txt。
+https://github.com/google/fonts/tree/main/ofl/mashanzheng
+
+店名、价格和位置信息由食单与公开资料整理。高德地点通过地点编号链接，其他地址参考资料及食评摘编的出处见 places.js 中的 source 和 via 字段。
