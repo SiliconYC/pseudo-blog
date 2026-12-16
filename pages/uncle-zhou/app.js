@@ -33,7 +33,7 @@ function card(p, index) {
   const source = p.source ? `<a class="source" href="${p.source}" target="_blank" rel="noopener noreferrer">地址来源</a>` : '';
   const summary = p.review ? `<a class="note" href="${p.via}" target="_blank" rel="noopener noreferrer">${p.review}<small>食评来源${icon('external')}</small></a>` : '';
   const info = p.note || warn ? `<p class="caution">${warn ? '<b>'+warn+'</b>' : ''}${p.note}${source}</p>` : '';
-  return `<article id="shop-${p.key}" aria-labelledby="name-${p.key}" data-key="${p.key}">
+  return `<article aria-label="${p.name}" data-key="${p.key}">
     <div class="photo${p.art ? ' art' : ''}">
       <img src="images/${image}" alt="${p.name}${p.art ? '菜品示意' : ' · 店铺图片'}" loading="${index < 3 ? 'eager':'lazy'}">
       ${p.art ? '<small>菜品示意</small>' : ''}
@@ -41,7 +41,7 @@ function card(p, index) {
       <button class="like" aria-pressed="${favorites.has(p.key)}" aria-label="想吃 · ${p.name}">${icon('heart')}</button>
     </div>
     <div class="content">
-      <h2 id="name-${p.key}">${title}</h2>
+      <h2>${title}</h2>
       <div class="meta">${branch ? '<span>'+branch+'</span>':''}<span>${p.food}</span>${p.price ? '<span>人均 <strong>¥'+p.price+'</strong></span>':''}</div>
       ${summary}
       <div class="where">
@@ -61,16 +61,9 @@ function updateCount() {
   $('saved').setAttribute('aria-pressed', savedOnly);
 }
 
+const pages = new Map();
+let selectedPage;
 function filterPlaces(rewind = true, direction = 0) {
-  const pinned = document.querySelector('.tools').getBoundingClientRect().top <= 0;
-  motion.switchPage(direction, () => {
-    renderPlaces();
-    motion.alignTab(!!direction);
-    if (rewind && pinned) window.scrollTo(0, document.querySelector('header').offsetHeight);
-  });
-}
-
-function renderPlaces() {
   const words = $('q').value.toLowerCase().trim().split(/\s+/);
   visible = places.filter(p => {
     if (city !== '全部' && city !== p.city) return false;
@@ -80,17 +73,37 @@ function renderPlaces() {
   });
   updateCount();
   for (const button of $('cities').children) button.setAttribute('aria-pressed', button.textContent === city);
-  $('cards').innerHTML = visible.map(card).join('');
+  motion.alignTab(!!direction);
   $('random').disabled = !visible.length;
-  $('lost').hidden = savedOnly || city !== '全部' || !!words[0];
-  $('result').textContent = $('lost').hidden && visible.length ?
-    [savedOnly?'想吃清单':'',city === '全部'?'':city, visible.length+' 家'].filter(Boolean).join(' · ') : '';
-  $('empty').hidden = !!visible.length;
-  if (!visible.length) {
-    const first = savedOnly && !favorites.size;
-    $('empty').querySelector('h2').textContent = first ? '还没选好想吃的店' : '没找到合适的店';
-    $('empty').querySelector('p').textContent = first ? '点一下店铺右上角的爱心，就能收藏到这里。' : '换个关键词，或试试别的城市。';
+
+  // 常用城市保留已排版的卡片。搜索和收藏结果随时会变化，不加入缓存。
+  const reuse = !savedOnly && !words[0];
+  let page = reuse && pages.get(city);
+  if (!page) {
+    page = $('page').content.firstElementChild.cloneNode(true);
+    page.order = cityNames.indexOf(city) + (savedOnly ? cityNames.length : 0);
+    const cards = page.querySelector('.cards');
+    cards.innerHTML = visible.map(card).join('');
+    const lost = page.querySelector('.lost');
+    lost.hidden = savedOnly || city !== '全部' || !!words[0];
+    page.querySelector('.result').textContent = lost.hidden && visible.length ?
+      [savedOnly?'想吃清单':'',city === '全部'?'':city, visible.length+' 家'].filter(Boolean).join(' · ') : '';
+    const empty = page.querySelector('.empty');
+    empty.hidden = !!visible.length;
+    if (!visible.length) {
+      const first = savedOnly && !favorites.size;
+      empty.querySelector('h2').textContent = first ? '还没选好想吃的店' : '没找到合适的店';
+      empty.querySelector('p').textContent = first ? '点一下店铺右上角的爱心，就能收藏到这里。' : '换个关键词，或试试别的城市。';
+    }
+    page.querySelector('.reset').onclick = resetFilters;
+    if (reuse) pages.set(city, page);
   }
+  for (const button of page.querySelectorAll('.like')) {
+    const liked = String(favorites.has(button.closest('article').dataset.key));
+    if (button.getAttribute('aria-pressed') !== liked) button.setAttribute('aria-pressed', liked);
+  }
+  selectedPage = page;
+  motion.show(page, rewind, !!direction);
 }
 
 async function copyAddress(text) {
@@ -119,9 +132,9 @@ for (const name of cityNames) {
   $('cities').append(button);
 }
 
-$('cards').onclick = e => {
+document.querySelector('.rail').onclick = e => {
   const button = e.target.closest('button');
-  if (!button) return;
+  if (!button || !button.closest('.cards')) return;
   const key = button.closest('article').dataset.key;
   const place = places.find(p => p.key === key);
   if (button.matches('.copy')) return copyAddress(place.address);
@@ -144,31 +157,34 @@ $('saved').onclick = () => {
   $('q').value = '';
   filterPlaces(true, savedOnly ? 1 : -1);
 };
-$('reset').onclick = () => {
+function resetFilters() {
   savedOnly = false;
   city = '全部';
   $('q').value = '';
   filterPlaces(true, -1);
-};
+}
+
+const shop = key => selectedPage.querySelector('[data-key="'+key+'"]');
 $('random').onclick = () => {
-  motion.stopStep();
-  motion.stopSlide();
+  motion.finish();
+  motion.show(selectedPage, false, false);
   const current = visible.find(p => {
-    const rect = $('shop-' + p.key).getBoundingClientRect();
+    const rect = shop(p.key).getBoundingClientRect();
     return rect.top < innerHeight * .5 && rect.bottom > innerHeight * .5;
   });
   const pool = visible.filter(p => p.key !== (current?.key || lastPick));
   const pick = pool[Math.floor(Math.random()*pool.length)] || visible[0];
   if (!pick) return;
   lastPick = pick.key;
-  const el = $('shop-'+lastPick);
+  const el = shop(lastPick);
   document.querySelector('.chosen')?.classList.remove('chosen');
   jump(el);
   el.classList.add('chosen');
   toast('今天吃 · ' + pick.name.split('（')[0]);
 };
 $('top').onclick = () => {
-  motion.stopStep();
+  motion.finish();
+  motion.show(selectedPage, false, false);
   window.scrollTo({top:0,behavior:reduceMotion.matches?'instant':'smooth'});
 };
 let previousY = scrollY;
@@ -183,7 +199,4 @@ function adaptHint() {
 }
 compact.addEventListener('change', adaptHint);
 adaptHint();
-new ResizeObserver(([entry]) => {
-  document.documentElement.style.setProperty('--bar', (entry.contentRect.height + 16)+'px');
-}).observe(document.querySelector('.tools'));
 filterPlaces(false);
