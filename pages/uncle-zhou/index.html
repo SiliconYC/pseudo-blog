@@ -8,9 +8,10 @@
   <meta name="description" content="跟着周峰叔叔，从厦门的沙茶面吃到上海的红烧肉。按城市翻店、收藏想吃的，复制地址就能出发。">
   <link rel="icon" href="icon.svg">
   <link rel="preload" as="font" href="title.ttf" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
   <script defer src="places.js"></script>
-  <script defer src="app.js"></script>
+  <script defer src="motion.js"></script>
+  <script defer src="app.js?v=2"></script>
 </head>
 <body>
   <svg aria-hidden="true" class="sprites" xmlns="http://www.w3.org/2000/svg">
@@ -40,21 +41,25 @@
       <nav aria-label="按城市筛选" id="cities"></nav>
     </div>
   </div>
-  <main class="wrap">
-    <div id="result" role="status"></div>
-    <div id="cards"></div>
-    <div id="empty" hidden><h2></h2><p></p><button class="solid" id="reset">浏览全部</button></div>
-    <details id="lost">
-      <summary>还没找到的店 <span>4 条线索</span></summary>
-      <ul>
-        <li><b>八合里牛肉火锅</b> 没记下分店，可能就是汕头总店。</li>
-        <li><b>如意面馆</b> 同名店太多，城市也没记下。</li>
-        <li><b>老院子重庆老火锅</b> 可能在云南丽江一带，具体位置待确认。</li>
-        <li><b>还有一家</b> 没有留下店名或地址。</li>
-      </ul>
-    </details>
-  </main>
-  <footer class="wrap">人均价格仅供参考，老店出发前记得确认营业情况。<br>食评为公开资料摘编，点击可查看原文。想吃清单保存在当前浏览器。<br>店铺照片来自原食单，插图为 AI 绘制的菜品示意。</footer>
+  <div class="track">
+    <div class="feed">
+      <main class="wrap">
+        <div id="result" class="result" role="status"></div>
+        <div id="cards"></div>
+        <div id="empty" class="empty" hidden><h2></h2><p></p><button id="reset" class="solid reset">浏览全部</button></div>
+        <details id="lost" class="lost">
+          <summary>还没找到的店 <span>4 条线索</span></summary>
+          <ul>
+            <li><b>八合里牛肉火锅</b> 没记下分店，可能就是汕头总店。</li>
+            <li><b>如意面馆</b> 同名店太多，城市也没记下。</li>
+            <li><b>老院子重庆老火锅</b> 可能在云南丽江一带，具体位置待确认。</li>
+            <li><b>还有一家</b> 没有留下店名或地址。</li>
+          </ul>
+        </details>
+      </main>
+      <footer class="wrap">人均价格仅供参考，老店出发前记得确认营业情况。<br>食评为公开资料摘编，点击可查看原文。想吃清单保存在当前浏览器。<br>店铺照片来自原食单，插图为 AI 绘制的菜品示意。</footer>
+    </div>
+  </div>
   <button id="top" aria-label="回到顶部" hidden><svg class="i"><use href="#up"/></svg></button>
   <div id="toast" role="status"></div>
   <dialog id="manual">

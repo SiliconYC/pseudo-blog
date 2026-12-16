@@ -9,7 +9,6 @@ try {
 } catch { /* Private mode can block storage. Keep the list in memory. */ }
 let city = '全部', savedOnly = false, visible = [], lastPick, timer;
 const cityNames = ['全部', '厦门', '上海', '汕头', '杭州', '广州', '重庆', '武汉', '北京'];
-const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const jump = el => el.scrollIntoView({block:'start', behavior:reduceMotion.matches?'instant':'smooth'});
 
 function toast(message) {
@@ -62,7 +61,16 @@ function updateCount() {
   $('saved').setAttribute('aria-pressed', savedOnly);
 }
 
-function filterPlaces(rewind = true) {
+function filterPlaces(rewind = true, direction = 0) {
+  const pinned = document.querySelector('.tools').getBoundingClientRect().top <= 0;
+  motion.switchPage(direction, () => {
+    renderPlaces();
+    motion.alignTab(!!direction);
+    if (rewind && pinned) window.scrollTo(0, document.querySelector('header').offsetHeight);
+  });
+}
+
+function renderPlaces() {
   const words = $('q').value.toLowerCase().trim().split(/\s+/);
   visible = places.filter(p => {
     if (city !== '全部' && city !== p.city) return false;
@@ -83,8 +91,6 @@ function filterPlaces(rewind = true) {
     $('empty').querySelector('h2').textContent = first ? '还没选好想吃的店' : '没找到合适的店';
     $('empty').querySelector('p').textContent = first ? '点一下店铺右上角的爱心，就能收藏到这里。' : '换个关键词，或试试别的城市。';
   }
-  if (rewind && document.querySelector('.tools').getBoundingClientRect().top <= 0)
-    window.scrollTo(0, document.querySelector('header').offsetHeight);
 }
 
 async function copyAddress(text) {
@@ -105,11 +111,10 @@ for (const name of cityNames) {
   const button = document.createElement('button');
   button.textContent = name;
   button.onclick = () => {
+    if (city === name) return;
+    const direction = Math.sign(cityNames.indexOf(name) - cityNames.indexOf(city));
     city = name;
-    filterPlaces();
-    const nav = $('cities');
-    nav.scrollLeft += button.getBoundingClientRect().left + button.offsetWidth / 2 -
-      nav.getBoundingClientRect().left - nav.clientWidth / 2;
+    filterPlaces(true, direction);
   };
   $('cities').append(button);
 }
@@ -136,18 +141,18 @@ $('q').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) e.target.blur
 $('saved').onclick = () => {
   savedOnly = !savedOnly;
   city = '全部';
-  $('cities').scrollLeft = 0;
   $('q').value = '';
-  filterPlaces();
+  filterPlaces(true, savedOnly ? 1 : -1);
 };
 $('reset').onclick = () => {
   savedOnly = false;
   city = '全部';
-  $('cities').scrollLeft = 0;
   $('q').value = '';
-  filterPlaces();
+  filterPlaces(true, -1);
 };
 $('random').onclick = () => {
+  motion.stopStep();
+  motion.stopSlide();
   const current = visible.find(p => {
     const rect = $('shop-' + p.key).getBoundingClientRect();
     return rect.top < innerHeight * .5 && rect.bottom > innerHeight * .5;
@@ -162,7 +167,10 @@ $('random').onclick = () => {
   el.classList.add('chosen');
   toast('今天吃 · ' + pick.name.split('（')[0]);
 };
-$('top').onclick = () => window.scrollTo({top:0,behavior:reduceMotion.matches?'instant':'smooth'});
+$('top').onclick = () => {
+  motion.stopStep();
+  window.scrollTo({top:0,behavior:reduceMotion.matches?'instant':'smooth'});
+};
 let previousY = scrollY;
 addEventListener('scroll', () => {
   if (Math.abs(previousY - scrollY) < 6) return;
