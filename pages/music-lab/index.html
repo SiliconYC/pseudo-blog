@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>听见乐章 · 编钟音乐实验室</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="music.js"></script>
+    <link rel="icon" href="icon.svg" />
+    <meta name="theme-color" content="#e6ebf1" />
+    <script defer src="player.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 10v4m4.5-8v12M12 3v18m4.5-14v10M21 9v6" /></svg
+          >编钟音乐实验室
+        </div>
+        <nav aria-label="切换曲目" id="works"></nav>
+        <div class="tools">
+          <button id="motion" title="关闭唱盘动效" aria-label="唱盘动效" aria-pressed="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M2 12h4l3-8 5 16 4-10 1 2h3" />
+              <path class="slash" d="M3 3l18 18" />
+            </svg>
+          </button>
+          <button id="about" aria-label="实验手记与署名" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14" /></svg
+            ><span>实验手记</span>
+          </button>
+        </div>
+      </header>
+      <section class="deck panel" aria-label="音乐播放器">
+        <div class="turntable" aria-hidden="true">
+          <div class="platter">
+            <div class="vinyl">
+              <div class="label">
+                <svg viewBox="0 0 100 100">
+                  <defs><path id="arc" d="M11 50a39 39 0 1 1 78 0a39 39 0 1 1 -78 0" /></defs>
+                  <text><textPath href="#arc" startOffset="25%">BIANZHONG</textPath></text>
+                  <text><textPath href="#arc" startOffset="75%">MUSIC LAB</textPath></text>
+                  <path d="M39 27v4m5.5-7v10M50 21v16m5.5-12v8m5.5-6v4" stroke-width="2.8" />
+                  <text id="serial" x="50" y="73"></text>
+                </svg>
+              </div>
+            </div>
+          </div>
+          <div class="pivot">
+            <div class="arm"><i></i></div>
+          </div>
+          <div class="signal"></div>
+          <div class="grill"></div>
+        </div>
+        <div id="heroText">
+          <div class="meta"><span id="folio"></span><span id="artist"></span></div>
+          <h1 id="title"></h1>
+          <div id="subtitle"></div>
+        </div>
+        <div id="options" aria-label="选择片段" role="group"></div>
+        <div class="timeline">
+          <div class="scrub">
+            <canvas id="wave" aria-hidden="true"></canvas
+            ><input
+              type="range"
+              min="0"
+              max="1000"
+              step="1"
+              value="0"
+              aria-label="片段播放位置"
+              id="seek"
+            /><output id="hint" aria-hidden="true"></output>
+          </div>
+          <div class="clock">
+            <span id="time"></span><span id="peak"></span><span id="duration"></span>
+          </div>
+        </div>
+        <div class="transport">
+          <div class="controls">
+            <button id="prev" title="上一段" aria-label="上一段">
+              <svg viewBox="0 0 24 24" class="solid">
+                <path
+                  d="M4 4h2v16H4zM20 4.8v14.4a.7.7 0 0 1-1.1.6L8 12.6a.7.7 0 0 1 0-1.2l10.9-7.2a.7.7 0 0 1 1.1.6"
+                />
+              </svg>
+            </button>
+            <button id="play" aria-label="播放"></button>
+            <button id="forward" title="下一段" aria-label="下一段">
+              <svg viewBox="0 0 24 24" class="solid">
+                <path
+                  d="M18 4h2v16h-2zM4 4.8v14.4a.7.7 0 0 0 1.1.6L16 12.6a.7.7 0 0 0 0-1.2L5.1 4.2a.7.7 0 0 0-1.1.6"
+                />
+              </svg>
+            </button>
+          </div>
+          <div id="modes">
+            <button id="next" title="从第一段开始连播">
+              <svg viewBox="0 0 24 24"><path d="M3 5h17M3 12h9M3 19h9M16 11v9l6-4.5Z" /></svg>九段连播
+            </button>
+            <button id="repeat" title="单段循环" aria-label="单段循环">
+              <svg viewBox="0 0 24 24">
+                <path d="M3 10V8a3 3 0 0 1 3-3h14m-3-3 3 3-3 3M21 14v2a3 3 0 0 1-3 3H4m3 3-3-3 3-3" />
+              </svg>
+            </button>
+          </div>
+          <div class="volume">
+            <button id="mute" title="静音" aria-label="静音">
+              <svg viewBox="0 0 24 24">
+                <path d="M3 9h4l5-5v16l-5-5H3Z" />
+                <path class="sound" d="M16 8q4 4 0 8M19 5q7 7 0 14" />
+                <path class="slash" d="M16 9l6 6m0-6-6 6" />
+              </svg>
+            </button>
+            <input type="range" id="volume" min="0" max="100" value="100" aria-label="音量" />
+          </div>
+        </div>
+      </section>
+      <p id="error" role="alert"></p>
+      <section class="observations" aria-live="polite">
+        <article class="panel">
+          <h3>
+            <svg viewBox="0 0 24 24"><path d="M2 10v4M6 6v12M10 2v20M14 8v8M18 5v14M22 10v4" /></svg
+            >本地扫描 <small>离线计算</small>
+          </h3>
+          <div class="range"><span>原曲区间</span><strong id="stats"></strong></div>
+          <p id="rule"></p>
+        </article>
+        <article class="panel">
+          <h3>
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M10 3Q9 12 1 13q8 1 9 10 1-9 9-10-8-1-9-10ZM19 1q0 4-4 5 4 0 4 4 0-4 4-4-4-1-4-5Z"
+              /></svg
+            >模型听评 <small>LLM 复听</small>
+          </h3>
+          <strong id="reviewTitle"></strong>
+          <p id="review"></p>
+        </article>
+      </section>
+      <footer>
+        <span>乐章分析算法演示</span>
+        <div class="keys">
+          <kbd>Space</kbd> 播放 / 暂停　 <kbd>←</kbd> <kbd>→</kbd> 切段　 <kbd>R</kbd> 循环
+        </div>
+        <span id="state"></span>
+      </footer>
+    </main>
+    <dialog id="info" aria-label="实验手记与署名">
+      <form method="dialog">
+        <button aria-label="关闭说明">
+          <svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <h2>听见乐章</h2>
+      <p>
+        同一首曲子里，最响的一段、反差最大的一刻和最有推进感的几拍，常常各有去处。选一部作品，依次听
+        A、B、C。波形上方的金色菱形标出这段录音中能量最强的一小格，可以点按波形定位。唱盘随播放转动，指示灯随音量强弱变化。可用右上角的波形按钮关闭动效。
+      </p>
+      <h3>本地扫描 · 无需在线推理</h3>
+      <p>
+        Beat This!、librosa 与 SciPy
+        从原曲提取拍点、起音、音色变化与强弱走势。按三种策略各选一个互不重叠的候选。页面波形取自实际试听文件，每格按均方根振幅绘制。峰值时间相对片头，原曲位置按分、秒显示。
+      </p>
+      <h3>模型听评 · 制作时使用在线额度</h3>
+      <p>
+        在对话中由多模态模型逐段听取真实音频，比较同曲三段，选出一段并复听其前后文。标记“首选”代表本轮听感取舍。这里播放的是原扫描九段，复剪建议只用文字说明。页面只读取随附的数据和音频，无需密钥，播放不消耗模型额度。
+      </p>
+      <h3>录音与许可</h3>
+      <p>所选片段均经截取、增益调整、淡入淡出和 MP3 压缩。演示使用 96 kbps 立体声。</p>
+      <div id="licenses"></div>
+      <a href="CREDITS.txt">查看完整署名与许可链接 ↗</a>
+      <a href="font-licenses.txt">字体许可 ↗</a>
+    </dialog>
+    <audio id="audio" preload="metadata"></audio>
+  </body>
+</html>
