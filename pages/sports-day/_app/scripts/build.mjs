@@ -1,4 +1,5 @@
 import { build } from 'esbuild';
+import { createHash } from 'node:crypto';
 import { copyFile, mkdir, readFile, readdir, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Resvg } from '@resvg/resvg-js';
@@ -56,10 +57,26 @@ for (const name of [...packages].sort()) {
 }
 await writeFile(out + '/bundle/licenses.txt', [...licenses].join('\n\n'));
 
+// 首屏依赖并行下载。只有收到正式邀请或打开管理页时才预连接云服务。
+const relative = (path) => './' + path.slice(out.length + 1);
+const modules = info.imports.filter((item) => item.kind === 'import-statement' && !item.external)
+  .map((item) => '<link rel="modulepreload" href="' + relative(item.path) + '">');
+const cloud = Object.entries(result.metafile.outputs).find(([, item]) => item.entryPoint === 'src/cloud.ts')[0];
+const connections = production ? ['https://identitytoolkit.googleapis.com', 'https://firestore.googleapis.com'] : [];
+const warmup = `if (/^#(?:admin$|join=[0-9a-f]{36})/.test(location.hash)) {
+  for (const url of ${JSON.stringify([...connections, relative(cloud)])}) {
+    const link = document.createElement('link');
+    link.rel = url.startsWith('.') ? 'modulepreload' : 'preconnect';
+    link.crossOrigin = 'anonymous';
+    link.href = url;
+    document.head.append(link);
+  }
+}`;
+const hash = createHash('sha256').update(warmup).digest('base64');
 const csp = [
   "default-src 'self'", "base-uri 'none'", "object-src 'none'", "form-action 'self'",
   "img-src 'self' data:", "font-src 'self'", "style-src 'self' 'unsafe-inline'",
-  "script-src 'self' https://apis.google.com https://www.gstatic.com",
+  "script-src 'self' 'sha256-" + hash + "' https://apis.google.com https://www.gstatic.com",
   "connect-src 'self' https://*.googleapis.com https://kids-field-day-demo.firebaseapp.com" +
     (emulated ? ' http://127.0.0.1:18080 http://127.0.0.1:19099' : ''),
   'frame-src https://kids-field-day-demo.firebaseapp.com https://accounts.google.com' +
@@ -68,6 +85,8 @@ const csp = [
 function page(site) {
   return template
     .replace('{{csp}}', csp)
+    .replace('{{modules}}', modules.join('\n    '))
+    .replace('{{warmup}}', warmup)
     .replace('{{site}}', site)
     .replace('{{script}}', main.slice(out.length + 1))
     .replace('{{styles}}', info.cssBundle.slice(out.length + 1));

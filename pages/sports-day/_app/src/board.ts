@@ -16,8 +16,9 @@ export type Route = { mode: Mode; code?: string };
 export function route(hash: string): Route {
   const value = hash.slice(1);
   if (value === 'admin') return { mode: 'admin' };
-  if (value.startsWith('join=')) {
-    const code = new URLSearchParams(value).get('join') ?? '';
+  if (value === 'join' || value.startsWith('join=')) {
+    // 一些分享应用把来源参数追加到了 URL 片段之后。
+    const code = new URLSearchParams(value.split('?')[0]).get('join') ?? '';
     return { mode: 'class', code: /^[a-f0-9]{36}$/.test(code) ? code : undefined };
   }
   return { mode: 'preview' };

@@ -58,6 +58,7 @@ async function login(page: Page, email = manager) {
 
 test('public practice never touches a real class; family card survives reload', async ({ page }) => {
   await page.goto('./');
+  await expect(page.locator('link[rel="preconnect"]')).toHaveCount(0);
   await expect(page).toHaveTitle(/阳光田园亲子运动会 · 报名接龙/);
   await expect(page.locator('.notice')).toContainText('试填');
   await button(page, '亲子项目').click();
@@ -273,6 +274,18 @@ test('both invitation posters decode to the same class, with the correct hosting
   await button(dialog(page), '备用链接').click();
   await expect.poll(async () => image.evaluate((img: HTMLImageElement) => img.src).then((src) => src !== previous)).toBe(true);
   await check('http://127.0.0.1:4189/pseudo-blog/pages/sports-day/');
+});
+
+test('class link preloads the cloud module and retains the manual fallback without scripts', async ({ page }) => {
+  await page.route('**/bundle/*.js', (request) => request.abort());
+  await page.goto(invite);
+  await page.locator('summary').click();
+  await expect(page.locator('details')).toContainText('私发老师');
+  await expect(page.locator('details')).toContainText('推车运粮');
+  await expect(page.locator('details')).toContainText('贪吃蛇');
+  const total = await page.locator('link[rel="modulepreload"]').count();
+  await page.goto('./index.html');
+  await expect(page.locator('link[rel="modulepreload"]')).toHaveCount(total - 1);
 });
 
 test('signup sheet fades both in and out between frames', async ({ page }) => {
