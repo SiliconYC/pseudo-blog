@@ -5,8 +5,8 @@ import {
   signInAnonymously,
 } from 'firebase/auth';
 import {
-  collection, connectFirestoreEmulator, doc, getFirestore, onSnapshot, query,
-  runTransaction, serverTimestamp, where, type DocumentData, type Firestore, type Timestamp,
+  collection, connectFirestoreEmulator, doc, getFirestore, onSnapshot,
+  runTransaction, serverTimestamp, type DocumentData, type Firestore, type Timestamp,
 } from 'firebase/firestore';
 import config from './firebase.web.json';
 import { EVENT_MAP, type RegistrationInput, type RegistrationRecord } from './data/events';
@@ -92,22 +92,18 @@ export function firebaseBoard(db: Firestore, uid: string, code: string): Board {
   return {
     watch(update, error) {
       let publicCards: Map<string, DocumentData> | undefined;
-      let privateEntries: Map<string, DocumentData> | undefined;
-      const fresh = [false, false, false];
+      const fresh = [false, false];
       let hasBoard = false;
       let stopped = false;
       const publish = () => {
-        if (stopped || !hasBoard || !publicCards || !privateEntries) return;
+        if (stopped || !hasBoard || !publicCards) return;
         const records: RegistrationRecord[] = [];
         currentIds = new Set(publicCards.keys());
         for (const [id, card] of publicCards) {
-          const entry = privateEntries.get(id);
-          // 分开订阅的两份快照可能先后抵达，只用同一版本判断归属。
-          const own = entry && version(entry.card.updatedAt) === version(card.updatedAt) ? entry : undefined;
           records.push({
             id, eventId: card.eventId, createdAtMs: card.createdAt.toMillis(),
             updatedAtMs: card.updatedAt.toMillis(), version: version(card.updatedAt),
-            childName: card.childName ?? own?.childName ?? '', mine: own?.ownerId === uid,
+            childName: card.childName ?? '', mine: false,
           });
         }
         records.sort((a, b) => a.createdAtMs - b.createdAtMs || a.id.localeCompare(b.id));
@@ -134,12 +130,6 @@ export function firebaseBoard(db: Firestore, uid: string, code: string): Board {
           if (snapshot.metadata.hasPendingWrites) return;
           publicCards = new Map(snapshot.docs.map((item) => [item.id, item.data()]));
           fresh[1] = !snapshot.metadata.fromCache;
-          publish();
-        }, fail),
-        onSnapshot(query(entries, where('ownerId', '==', uid)), options, (snapshot) => {
-          if (snapshot.metadata.hasPendingWrites) return;
-          privateEntries = new Map(snapshot.docs.map((item) => [item.id, item.data()]));
-          fresh[2] = !snapshot.metadata.fromCache;
           publish();
         }, fail),
       ];

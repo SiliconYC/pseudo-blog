@@ -115,8 +115,6 @@ nav button b { font-size: 11px; font-weight: 700; line-height: 19px; min-width: 
 }
 .signup .event-icon { --size: 80px; }
 .record h3 { display: flex; align-items: center; gap: 7px; }
-.other-family .subtle { min-height: 44px; }
-.other-family .soft { margin: 0 8px 8px 0; padding: 6px 10px; }
 .category {
   overflow: hidden;
   background: #fff;

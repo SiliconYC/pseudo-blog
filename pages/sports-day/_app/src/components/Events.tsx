@@ -8,7 +8,7 @@ import {
 import { Count, EventIcon, Progress, SheetButton, SwitchView } from './Shared';
 import { groupByEvent } from '../data/signup';
 
-export type PickEvent = (event: SportsEvent, record?: RegistrationRecord, additional?: boolean) => void;
+export type PickEvent = (event: SportsEvent) => void;
 export interface EventsProps {
   records: RegistrationRecord[];
   preview: boolean;
@@ -41,7 +41,7 @@ function EventRow({ event, records, open, synced, preview, loading, onPick, inde
   event: SportsEvent; index: number;
 }) {
   const list = groupByEvent(records, event);
-  const mine = list.find((record) => record.mine || record.recovered);
+  const mine = list.find((record) => record.mine);
   const capped = event.maxSlots !== null;
   const full = synced && event.maxSlots !== null && list.length >= event.maxSlots;
   const closed = synced && !open;
@@ -68,7 +68,7 @@ function EventRow({ event, records, open, synced, preview, loading, onPick, inde
       </span>
     </SheetButton>
     {list.length > 0 && <div className="roster" aria-label={event.name + '报名名单'}>
-      {list.map((r, i) => <span key={r.id}>{i > 0 && '、'}<span className={r.mine || r.recovered ? 'my-name' : undefined}>{r.childName || '已报名'}</span></span>)}
+      {list.map((r, i) => <span key={r.id}>{i > 0 && '、'}<span className={r.mine ? 'my-name' : undefined}>{r.childName || '已报名'}</span></span>)}
     </div>}
   </div>;
 }

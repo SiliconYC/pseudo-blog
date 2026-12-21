@@ -101,7 +101,14 @@ test('signed rows and picker options are disabled while editing remains in my re
   await expect(enrolled).toBeDisabled();
   await picker.filter({ hasText: '剥玉米' }).tap();
   await expect(page.locator('dialog input')).toHaveCount(0);
-  await button(page, '关闭弹窗').tap();
+  await expect(page.locator('.signup-question')).toHaveText('王小米要报名「剥玉米」吗？');
+  await expect(page.locator('dialog button')).toHaveCount(2);
+  const panel = page.locator('dialog .sheet');
+  await expect.poll(() => panel.evaluate(el => {
+    const box = el.getBoundingClientRect();
+    return Math.abs(box.top + box.height / 2 - innerHeight / 2);
+  })).toBeLessThan(2);
+  await button(page, '取消').tap();
   await expect(page.locator('dialog')).toHaveCount(0);
   await page.locator('nav button').nth(1).tap();
   await expect(page.locator('.card-panel input')).toHaveCount(0);
@@ -113,7 +120,7 @@ test('signed rows and picker options are disabled while editing remains in my re
   await expect(page.locator('.records li')).toContainText('王小米粒');
 });
 
-test('partial capacity still disables repeat signup, identical names warn without blocking', async ({ page }) => {
+test('partial capacity disables repeat signup and switching children requires logout', async ({ page }) => {
   await button(page, '选项目报名').tap();
   await page.locator('.picker-item').filter({ hasText: '剥玉米' }).tap();
   await page.getByLabel('孩子姓名').fill('王秋秋');
@@ -129,18 +136,18 @@ test('partial capacity still disables repeat signup, identical names warn withou
   await button(page, '关闭弹窗').tap();
   await expect(page.locator('dialog')).toHaveCount(0);
   await page.locator('nav button').nth(1).tap();
-  await button(page, '为另一个孩子报名').tap();
-  await page.locator('.other-family .soft').tap();
-  const field = page.getByRole('dialog').getByLabel('孩子姓名');
-  await expect(field).toHaveValue('');
-  await field.fill('王秋秋');
-  await expect(page.locator('dialog .warning')).toContainText('重名仍可继续');
-  await expect(button(page, '确认报名')).toBeEnabled();
-  await field.fill('王麦麦');
+  await expect(page.locator('.mine')).not.toContainText(/为另一个孩子|只是同名/);
+  await button(page, '退出当前姓名').tap();
+  await button(page, '确认退出').tap();
+  await page.locator('nav button').first().tap();
+  await corn.tap();
+  await page.getByLabel('孩子姓名').fill('王麦麦');
   await button(page, '确认报名').tap();
   await expect(page.locator('dialog')).toHaveCount(0);
-  await expect(page.locator('.records li')).toHaveCount(2);
-  await expect(page.locator('.confirmed-name')).toContainText('王秋秋');
+  await page.locator('nav button').nth(2).tap();
+  const row = page.locator('.summary-group li').filter({hasText:'剥玉米'});
+  await expect(row.locator('.summary-names')).toHaveText('王秋秋、王麦麦');
+  await expect(row.locator('small')).toContainText('2/5');
 });
 
 test('all ten illustrations are distinct and category height interpolates in both directions', async ({ page }) => {

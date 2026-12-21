@@ -162,7 +162,8 @@ input:focus:not([readonly]), textarea:focus:not([readonly]) { outline: none; bac
 .summary-group li { display: flex; gap: 10px; align-items: center; padding: 10px 4px; --size: 42px; }
 .summary-group li + li { border-top: 1px dashed #ebe7dc; }
 .summary-group strong { font-size: 15px; }
-.summary-group p { font-size: 14px; color: #486154; margin-top: 4px; }
+.summary-line { display: flex; align-items: baseline; gap: 8px; }
+.summary-names { font-size: 16px; color: #175538; line-height: 1.65; margin: 7px 0 0; font-weight: 550; }
 .summary-group small { margin-left: auto; white-space: nowrap; }
 .poster { padding-top: 15px; text-align: center; }
 .poster img { max-height: 54vh; max-width: 100%; margin: 0 auto 15px; border-radius: 12px; animation: appear .3s var(--ease); }

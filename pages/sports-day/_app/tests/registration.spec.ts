@@ -38,7 +38,7 @@ async function signup(page: Page, item: string, name: string) {
   await button(page, item + ' · 报名').click();
   await expect(dialog(page)).toBeVisible();
   if (await dialog(page).locator('input').count()) await dialog(page).getByLabel('孩子姓名').fill(name);
-  else await expect(dialog(page).locator('.confirmed-name')).toContainText(name);
+  else await expect(dialog(page).locator('.signup-question')).toContainText(name);
   await button(dialog(page), '确认报名').click();
   await expect(dialog(page)).toHaveCount(0);
   await expect(page.locator('.roster').filter({ hasText: name }).first()).toBeVisible();
@@ -58,9 +58,9 @@ test('public practice never touches a real class; family card survives reload', 
   await page.reload();
   await expect(page.locator('.profile-button')).toContainText('陈示例');
   await button(page, '剥玉米 · 试报名').click();
-  await expect(dialog(page).locator('.confirmed-name')).toContainText('陈示例');
+  await expect(dialog(page).locator('.signup-question')).toContainText('陈示例');
   await expect(dialog(page).locator('input')).toHaveCount(0);
-  await button(dialog(page), '关闭弹窗').click();
+  await button(dialog(page), '取消').click();
   await expect(dialog(page)).toHaveCount(0);
   await nav(page, '接龙汇总').click();
   await expect(page.locator('.summary')).toContainText('非正式名单');
@@ -208,10 +208,10 @@ test('a fresh browser can export all rows, recover by name and avoid duplicate s
     await signup(other, '剥玉米', '陈小云');
     await expect(page.locator('.hero-stats b').first()).toHaveText('3');
     await nav(other, '我的报名').click();
-    await button(other, '只是同名，不合并').click();
-    await expect(other.locator('.records li')).toHaveCount(1);
+    await expect(other.locator('.records li')).toHaveCount(3);
+    await expect(other.locator('.mine')).not.toContainText(/只是同名|为另一个孩子/);
     await other.reload();
-    await expect(button(other, '扛甘蔗 · 报名')).toBeEnabled();
+    await expect(button(other, '扛甘蔗 · 已报名')).toBeDisabled();
     await expect(button(other, '剥玉米 · 已报名')).toBeDisabled();
   } finally {
     await other.close();

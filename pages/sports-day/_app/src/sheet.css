@@ -52,8 +52,6 @@
 .sheet-footer .confirm { margin: 0; }
 .sheet-footer .confirm p { max-height: 3.2em; overflow: auto; overflow-wrap: anywhere; }
 .sheet-footer textarea { height: 62px; }
-.privacy { color: var(--muted); font-size: 12px; line-height: 1.65; display: flex; gap: 7px; align-items: flex-start; }
-.privacy svg { width: 15px; height: 15px; margin-top: 2px; color: var(--leaf); }
 .warning, .error, .manual { padding: 12px 14px; color: #7e5109; background: #fff3d4; border-radius: 14px; font-size: 14px; overflow-wrap: anywhere; }
 .error { color: #a53221; background: #fff2eb; }
 .manual pre { margin: 8px 0; padding: 10px; color: var(--ink); line-height: 1.5; }
@@ -159,4 +157,24 @@
     padding: 0 18px 0 0;
   }
   [data-tiny] .sheet-footer .primary { padding-inline: 8px; }
+}
+
+.overlay[open]:is([data-kind="form"], [data-kind="confirm"]) {
+  align-items: center; padding: 12px; background: #102b2466;
+  backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
+}
+.overlay:is([data-kind="form"], [data-kind="confirm"]) .sheet {
+  width: min(360px, 100%); border-radius: 20px; box-shadow: 0 14px 44px #102b2429;
+}
+.overlay[data-kind="confirm"] .sheet { width: min(320px, 100%); }
+[data-kind="confirm"] .sheet-view { padding: 26px 18px 20px; }
+.signup-question { font-size: 18px; text-align: center; line-height: 1.6; overflow-wrap: anywhere; text-wrap: balance; }
+[data-kind="confirm"] .sheet-footer { display: flex; gap: 10px; border: none; padding: 0 18px 18px; }
+[data-kind="confirm"] .sheet-footer button { flex: 1; min-height: 44px; font-size: 15px; padding: 9px 8px; }
+[data-kind="form"] .sheet-footer { padding-bottom: 16px; }
+.overlay[open][data-compact][data-kind="form"] { padding: 3px; }
+.overlay[data-compact][data-kind="form"] .sheet-footer { padding-block: 5px; }
+@media (min-width: 480px) {
+  .overlay[data-tiny][data-kind="form"] .sheet { width: min(620px, 100%); }
+  .overlay[data-tiny][data-kind="form"] .sheet-footer { padding-block: 0; }
 }

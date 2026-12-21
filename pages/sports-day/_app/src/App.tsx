@@ -46,14 +46,9 @@ export default function App({ route }: { route: Route }) {
   const [profile, setProfile] = useState<Profile>(() => loadProfile(key));
   const model = useBoard(route);
   const { records: rows, open, synced, board, loading } = model;
-  // 匿名浏览器可能先后登记不同孩子。只关联当前姓名和本次明确代报的孩子。
-  const records = rows.map(row => {
-    const matches = Boolean(profile.childName) && row.childName === profile.childName;
-    const mine = row.mine && (matches || Boolean(profile.others?.includes(row.childName)));
-    return { ...row, mine, recovered: matches && !mine && !profile.separate };
-  });
-  const mine = records.filter((r) => r.mine || r.recovered);
   const activeName = profile.childName;
+  const records = rows.map(row => ({ ...row, mine: !!activeName && row.childName === activeName }));
+  const mine = records.filter(r => r.mine);
 
   useEffect(() => {
     function changed(event: StorageEvent) {
@@ -104,28 +99,18 @@ export default function App({ route }: { route: Route }) {
     setSelection({});
     setToast(undefined);
   }
-  const pick: PickEvent = (event, record, additional) => {
-    setSelection({ event, record, additional });
+  const pick: PickEvent = (event) => {
+    setSelection({ event });
     setToast(undefined);
   };
   function store(next: Profile) {
     setProfile(next);
     return saveProfile(key, next);
   }
-  async function submit(input: RegistrationInput, record?: RegistrationRecord, separate?: boolean) {
+  async function submit(input: RegistrationInput) {
     const event = EVENT_MAP[input.eventId];
-    if (record) {
-      await ready().change([{ record, input }]);
-      if (input.childName !== profile.childName) {
-        store({ ...profile, others: [...new Set([...(profile.others ?? []), input.childName])] });
-      }
-      setToast({ message: '已更新「' + event.name + '」' });
-      return;
-    }
     await ready().create(input);
-    const remembered = selection?.additional
-      ? store({ ...profile, others: [...new Set([...(profile.others ?? []), input.childName])] })
-      : store({ ...profile, childName: input.childName, separate });
+    const remembered = store({ childName: input.childName });
     const result = preview ? '已保存试填，未正式报名' : '报名成功';
     setToast({
       message: result + (remembered ? '' : '，姓名未保存在本机'),
@@ -175,7 +160,7 @@ export default function App({ route }: { route: Route }) {
           <Hero {...state} start={start} />
           <Events {...state} selected={filter} select={setFilter} onPick={pick} />
         </> : tab === 'mine' ? <Mine key={profile.childName} records={records} editable={open && synced} synced={synced} preview={preview}
-          profile={profile} onPick={pick} onRemove={remove} go={() => select('events')}
+          profile={profile} onRemove={remove} go={() => select('events')}
           logout={() => {
             const cleared = store(blankProfile);
             setToast({ message: cleared ? '已退出姓名，报名已保留' : '已退出，浏览器未能清除本机姓名' });
@@ -199,13 +184,13 @@ export default function App({ route }: { route: Route }) {
       {help && <Sheet key="help" title="报名须知" kind="info" locked={false} close={() => setHelp(false)}>
         <div className="help-content">
           <h3>怎样参加？</h3>
-          <p>点「选项目报名」或直接点列表里的项目。首次填写孩子姓名，以后只需点「确认报名」，看到「报名成功」就报好了。可以报多个项目。</p>
+          <p>选项目，首次填写孩子姓名，点「确认报名」。可报多项。</p>
           <h3>怎样修改或取消？</h3>
-          <p>在「我的报名」里修改姓名或取消项目。退出姓名会保留报名，换人请先退出再登记。换设备时填原名即可找回并管理报名。</p>
+          <p>在「我的报名」修改或取消。换孩子请先退出姓名，原报名保留。</p>
           <h3>谁能看到报名信息？</h3>
-          <p>持有班级链接的人可以看到完整报名姓名，复制到微信群的接龙也包含姓名。报名数据存于香港，登记同名的人也能修改或取消相应报名，请勿外传。</p>
+          <p>班级链接可查看姓名，登记同名可修改或取消报名。数据存于香港，请勿外传。</p>
           <h3>一直连不上怎么办？</h3>
-          <p>可以把孩子姓名和项目私发老师，等回复确认。试填或生成文字都不会占用名额。</p>
+          <p>请把姓名和项目私发老师确认。</p>
         </div>
       </Sheet>}
       {selection && <SignupSheet {...selection} {...state} profile={profile} recover={(name) => {
@@ -213,7 +198,7 @@ export default function App({ route }: { route: Route }) {
         setSelection(undefined);
         select('mine');
       }}
-        close={() => setSelection((current) => current === selection ? undefined : current)} save={submit} remove={remove} />}
+        close={() => setSelection((current) => current === selection ? undefined : current)} save={submit} />}
     </AnimatePresence>
     <div className="toast-host" aria-live="polite">
       <AnimatePresence>

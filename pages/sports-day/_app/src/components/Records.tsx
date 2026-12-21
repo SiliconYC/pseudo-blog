@@ -1,23 +1,20 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, ChevronDown, ClipboardList, Pencil, LogOut, Download, Send, Trash2, UserRound } from 'lucide-react';
+import { Check, ClipboardList, Pencil, LogOut, Download, Send, Trash2, UserRound } from 'lucide-react';
 import { Invite } from './Invite';
 import { explain } from '../board';
 import { EVENT_CATEGORIES, EVENT_MAP, VALIDATION_LIMITS, type RegistrationRecord } from '../data/events';
 import { downloadCsv, cleanText, fullName, eventSummary, formatWeChatSummary } from '../data/signup';
 import { type Profile } from '../utils/localProfile';
-import type { PickEvent } from './Events';
-import { Progress, CopyButton, ErrorMessage, EventIcon, Expand, SheetButton, Spinner } from './Shared';
+import { Progress, CopyButton, ErrorMessage, EventIcon, Expand, Spinner } from './Shared';
 
 interface RecordsProps {
   records: RegistrationRecord[];
-  onPick: PickEvent;
   editable: boolean;
-  primary?: string;
   onRemove?: (record: RegistrationRecord) => Promise<void>;
 }
 
-export function Records({ records, onPick, editable, primary, onRemove }: RecordsProps) {
+export function Records({ records, editable, onRemove }: RecordsProps) {
   const [confirmId, setConfirmId] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -38,7 +35,7 @@ export function Records({ records, onPick, editable, primary, onRemove }: Record
       <AnimatePresence initial={false}>
         {records.map((record) => {
           const event = EVENT_MAP[record.eventId];
-          const canChange = editable && (record.mine || record.recovered);
+          const canChange = editable && record.mine;
           return <motion.li key={record.id} layout="position" initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
             <div className="record">
@@ -47,7 +44,6 @@ export function Records({ records, onPick, editable, primary, onRemove }: Record
                 <p>{record.childName}</p>
               </div>
               {canChange && <div className="record-actions">
-                {primary !== record.childName && <SheetButton className="icon-button" aria-label={'修改 ' + event.name + ' 报名'} onClick={() => onPick(event, record)}><Pencil />修改</SheetButton>}
                 {onRemove && <button className="icon-button danger-text" aria-label={'取消 ' + event.name + ' 报名'}
                   onClick={() => setConfirmId(record.id + record.version)}><Trash2 />取消</button>}
               </div>}
@@ -67,7 +63,7 @@ export function Records({ records, onPick, editable, primary, onRemove }: Record
   </>;
 }
 
-export function Mine({ records, editable, onPick, onRemove, profile, saveProfile, logout, go, rename, clear, preview, synced }: RecordsProps & {
+export function Mine({ records, editable, onRemove, profile, saveProfile, logout, go, rename, clear, preview, synced }: RecordsProps & {
   profile: Profile;
   logout: () => void;
   saveProfile: (profile: Profile, renamed?: number) => void;
@@ -79,20 +75,15 @@ export function Mine({ records, editable, onPick, onRemove, profile, saveProfile
 }) {
   const [draft, setDraft] = useState(profile);
   const [editing, setEditing] = useState(!profile.childName);
-  const [addFamily, setAddFamily] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [confirm, setConfirm] = useState<RegistrationRecord[]>();
   const [leaving, setLeaving] = useState(false);
-  const visible = records.filter(r => r.mine || r.recovered);
-  const mine = visible.filter(r => r.childName === profile.childName);
-  const recovered = mine.filter(r => r.recovered).length;
-  const more = [...new Set(mine.map((row) => row.eventId))].filter((id) =>
-    records.filter((r) => r.eventId === id).length < (EVENT_MAP[id].maxSlots ?? Infinity));
+  const mine = records.filter(r => r.mine);
   const childName = cleanText(draft.childName);
   const next = { ...draft, childName };
   const changed = profile.childName && childName && childName !== profile.childName;
-  const linked = changed ? mine.filter((r) => r.childName === profile.childName) : [];
+  const linked = changed ? mine : [];
   async function batch(which: 'clear' | 'rename') {
     setError(undefined);
     setBusy(true);
@@ -117,12 +108,11 @@ export function Mine({ records, editable, onPick, onRemove, profile, saveProfile
     <section className="panel card-panel">
       {editing ? <form onSubmit={(e) => { e.preventDefault(); void batch('rename'); }}>
         <fieldset className="form-stack" disabled={busy}>
-          {!profile.childName && records.length > 0 && <p className="desc">换人请填新姓名，找回报名请填原名。</p>}
           <label>孩子姓名<input value={draft.childName} onChange={(e) => { setDraft({ ...draft, childName: e.target.value }); setError(undefined); }}
             maxLength={VALIDATION_LIMITS.childNameMax} autoComplete="off" enterKeyHint="done" placeholder="请输入孩子姓名" /></label>
           {childName && records.some(r => r.childName === childName && !linked.includes(r)) &&
-            <p className="warning">接龙中已有同名记录，登记后可修改或取消这些报名。</p>}
-          <p className="desc">{linked.length ? '将同步更新这个名字下的 ' + linked.length + ' 项报名。' : '姓名保存在本机。'}请核对姓名后再操作。</p>
+            <p className="warning">已有同名报名，将一起显示。</p>}
+          {linked.length > 0 && <p className="desc">同步修改已报的 {linked.length} 项。</p>}
           <ErrorMessage message={error} />
           <div className="actions">
             {profile.childName && <button type="button" className="soft" onClick={() => setEditing(false)}>取消</button>}
@@ -139,17 +129,12 @@ export function Mine({ records, editable, onPick, onRemove, profile, saveProfile
         </div>
         <div className="confirmed-name" role="status"><strong>{profile.childName}</strong><span><Check />已登记</span></div>
         {leaving ? <div className="confirm">
-          <p>退出「{profile.childName}」？已报项目和名额都会保留，重新登记原名即可找回。</p>
+          <p>退出「{profile.childName}」？已报项目保留。</p>
           <div className="actions">
             <button className="soft" onClick={() => setLeaving(false)}>暂不退出</button>
             <button className="primary" onClick={logout}>确认退出</button>
           </div>
         </div> : <>
-          {recovered > 0 ? <>
-            <p className="desc">按姓名找回 {recovered} 项，请核对后再修改或取消。</p>
-            <button className="subtle" onClick={() => saveProfile({ ...profile, separate: true })}>只是同名，不合并</button>
-          </> : profile.separate ? <button className="subtle" onClick={() => saveProfile({ ...profile, separate: false })}>重新匹配同名报名</button>
-            : <p className="desc">选好项目后，直接确认报名即可。</p>}
           <button className="subtle leave-name" disabled={busy} onClick={() => { setLeaving(true); setConfirm(undefined); setError(undefined); }}>
             <LogOut />退出当前姓名
           </button>
@@ -159,19 +144,11 @@ export function Mine({ records, editable, onPick, onRemove, profile, saveProfile
     <div className="stack personal">
       <section className="panel my-records">
         <div className="panel-heading"><h2><ClipboardList />{preview ? '本机试填记录' : '我已报名的项目'}</h2>
-          <span className="meta">{!profile.childName ? '未登记' : synced ? visible.length + ' 项' : '未同步'}</span>
+          <span className="meta">{!profile.childName ? '未登记' : synced ? mine.length + ' 项' : '未同步'}</span>
         </div>
-        {!synced ? <p className="desc">还未获取最新记录，请联网后刷新核实。</p> : visible.length ? <>
+        {!synced ? <p className="desc">还未获取最新记录，请联网后刷新核实。</p> : mine.length ? <>
           {!editing && <ErrorMessage message={error} />}
-          <Records primary={profile.childName} records={visible} editable={editable && !leaving && !editing} onPick={onPick} onRemove={onRemove} />
-          {editable && !leaving && !editing && mine.length > 0 && more.length > 0 && <div className="other-family">
-            <button className="subtle" aria-expanded={addFamily} onClick={() => setAddFamily(!addFamily)}>
-              为另一个孩子报名<ChevronDown className={addFamily ? 'up' : ''} />
-            </button>
-            <Expand show={addFamily}>{more.map((id) => <SheetButton className="soft" key={id}
-              onClick={() => onPick(EVENT_MAP[id], undefined, true)}><EventIcon id={id} />{EVENT_MAP[id].name}</SheetButton>)}
-            </Expand>
-          </div>}
+          <Records records={mine} editable={editable && !leaving && !editing} onRemove={onRemove} />
           <Expand show={editable && !leaving && !editing && mine.length >= 2}>
             {confirm ? <div className="confirm"><p>确定取消「{profile.childName}」的 {confirm.length} 项报名并释放名额吗？</p>
               <div className="actions">
@@ -197,11 +174,11 @@ export function Summary({ records, preview, synced, code }: { records: Registrat
   const summary = (preview ? '【本机体验，非正式名单】\n' : '') + formatWeChatSummary(records);
   return <section className="panel centered summary">
     <div className="panel-heading">
-      <h2><Send />{preview ? '试填接龙汇总' : '微信群接龙汇总'}</h2>
+      <h2><Send />{preview ? '试填接龙汇总' : '接龙汇总'}</h2>
       {synced && <div><CopyButton label="复制接龙名单" text={summary} /></div>}
     </div>
     {synced ? <>
-      <p className="desc">{preview ? '仅为本机试填，非正式名单。' : '包含完整报名姓名，请仅在班级群内分享。'}</p>
+      {preview && <p className="desc">本机试填，非正式名单</p>}
       <div className="toolbar">
         <button className="soft" onClick={() => downloadCsv(records)}><Download />导出 CSV</button>
         {code && <Invite primary={primary + '#join=' + code} alternate={backup + '#join=' + code} />}
@@ -212,8 +189,11 @@ export function Summary({ records, preview, synced, code }: { records: Registrat
           const { count, names, total } = eventSummary(records, event);
           return <li key={event.id}>
             <EventIcon id={event.id} />
-            <div><strong>{event.name}</strong>{names && <p>{names}</p>}<Progress name={event.name} count={total} max={event.maxSlots} /></div>
-            <small>{count}</small>
+            <div>
+              <div className="summary-line"><strong>{event.name}</strong><small>{count}</small></div>
+              <Progress name={event.name} count={total} max={event.maxSlots} />
+              {names && <p className="summary-names">{names}</p>}
+            </div>
           </li>;
         })}</ul>
       </section>)}

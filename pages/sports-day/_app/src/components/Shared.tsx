@@ -108,14 +108,14 @@ export function SheetButton({ onClick, ...props }: ComponentPropsWithoutRef<'but
 
 export function Sheet({ children, title, close, locked, footer, caption, back, kind = 'form' }: {
   children: ReactNode; title: string; close: () => void; locked: boolean;
-  footer?: ReactNode; caption?: ReactNode; back?: () => void; kind?: 'picker' | 'form' | 'info';
+  footer?: ReactNode; caption?: ReactNode; back?: () => void; kind?: 'picker' | 'form' | 'info' | 'confirm';
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const present = useIsPresent();
   const previous = useRef<{ height: number; width: number; title: string } | null>(null);
   const reduce = useReducedMotion();
-  const compact = matchMedia('(max-width: 760px)').matches;
+  const compact = (kind === 'picker' || kind === 'info') && matchMedia('(max-width: 760px)').matches;
   useSheetViewport(dialog);
   useLayoutEffect(() => {
     const body = dialog.current!.querySelector<HTMLElement>('.sheet-body')!;
@@ -129,13 +129,18 @@ export function Sheet({ children, title, close, locked, footer, caption, back, k
     const width = el.offsetWidth;
     previous.current = { height, width, title };
     if (!last || title === last.title || reduce || !el.animate) return;
+    if (kind === 'confirm' || kind === 'form') {
+      const enter = el.animate([{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'scale(1)' }],
+        { duration: 220, easing: 'ease-out' });
+      return () => enter.cancel();
+    }
     const animation = el.animate([
       { height: last.height + 'px', width: last.width + 'px' },
       { height: height + 'px', width: width + 'px' },
     ],
       { duration: 285, easing: 'cubic-bezier(.22, 1, .36, 1)' });
     return () => animation.cancel();
-  }, [title, reduce]);
+  }, [title, kind, reduce]);
 
   return <motion.dialog ref={dialog} aria-label={title} className="overlay" data-kind={kind}
     initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
@@ -147,7 +152,7 @@ export function Sheet({ children, title, close, locked, footer, caption, back, k
       animate={{ y: 0, scale: 1, transition: { duration: reduce ? 0 : 0.39, ease: [0.19, 1, 0.29, 1] } }}
       exit={{ y: reduce ? 0 : compact ? '50%' : 18, opacity: 0,
         transition: { duration: reduce ? 0 : 0.23, ease: [0.4, 0, 0.95, 0.6] } }}>
-      <div className="sheet-top">
+      {kind !== 'confirm' && <div className="sheet-top">
         {back && <button type="button" aria-label="重选项目" className="icon-button sheet-back" disabled={locked} onClick={back}>
           <ArrowLeft />
         </button>}
@@ -156,7 +161,7 @@ export function Sheet({ children, title, close, locked, footer, caption, back, k
           {caption && <p className="sheet-caption">{caption}</p>}
         </div>
         <button className="close icon-button" type="button" aria-label="关闭弹窗" disabled={locked} onClick={close}><X /></button>
-      </div>
+      </div>}
       <div className="sheet-body">
         <motion.div key={title} className="sheet-view"
           initial={{ opacity: 0, x: reduce ? 0 : kind === 'picker' ? -12 : 14 }}

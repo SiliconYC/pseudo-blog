@@ -39,7 +39,6 @@ export interface RegistrationRecord {
   eventId: EventId;
   childName: string;
   mine: boolean;
-  recovered?: boolean; // 其他浏览器登记的同名项目。
   createdAtMs: number;
   updatedAtMs: number;
   version: string;
