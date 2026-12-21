@@ -13,7 +13,7 @@ const template = await readFile('index.html', 'utf8');
 
 const staticFiles = [
   'manifest.webmanifest', 'icon.svg', 'credits.txt', 'media/OFL.txt', 'media/kuaile.woff2',
-  'media/sunny.webp', 'media/share.jpg', 'media/tug.webp', 'media/relay.webp', 'media/pk.webp', 'media/family.webp',
+  'media/sunny.webp', 'media/race.webp', 'media/share.jpg', 'media/tug.webp', 'media/relay.webp', 'media/pk.webp', 'media/family.webp',
 ];
 
 const svg = await readFile('../icon.svg');

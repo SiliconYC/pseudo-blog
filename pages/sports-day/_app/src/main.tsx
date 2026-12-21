@@ -4,6 +4,8 @@ import { MotionConfig } from 'motion/react';
 import App from './App';
 import { route } from './board';
 import './styles.css';
+import './catalog.css';
+import './sheet.css';
 
 class Boundary extends Component<{ children: ReactNode }> {
   state = { failed: false };

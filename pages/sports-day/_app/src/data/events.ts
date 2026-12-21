@@ -61,13 +61,13 @@ export const VALIDATION_LIMITS = {
   noteMax: 40,
 } as const;
 
-export const HERO_IMAGE_PATH = './media/sunny.webp';
+export const HERO_IMAGE_PATH = './media/race.webp';
 
 export const EVENT_CATEGORIES: EventCategory[] = [
   {
     id: 'relay',
     title: '接力赛',
-    summaryText: '共 6 人 · 5 个接力棒次',
+    summaryText: '5 棒接力 · 共 6 名小朋友',
     description: '小小农夫接力大闯关，五棒联动把丰收带回家',
     imagePath: './media/relay.webp',
     imageAlt: '装满麦穗、甘蔗与嫩芽的小木推车绘本插画',
@@ -156,7 +156,7 @@ export const EVENT_CATEGORIES: EventCategory[] = [
         id: 'family_pole',
         categoryId: 'family',
         name: '扁担接力赛',
-        subtitle: '亲子携手挑起丰收小扁担接力奔跑',
+        subtitle: '和宝贝一起挑扁担跑接力',
         maxSlots: 8,
         unit: '组家庭',
         defaultRole: 'family',
@@ -166,7 +166,7 @@ export const EVENT_CATEGORIES: EventCategory[] = [
         id: 'family_corn',
         categoryId: 'family',
         name: '剥玉米',
-        subtitle: '爸妈和宝贝合力比赛，看谁剥得又快又干净',
+        subtitle: '和宝贝比比谁剥得又快又干净',
         maxSlots: 5,
         unit: '组家庭',
         defaultRole: 'family',

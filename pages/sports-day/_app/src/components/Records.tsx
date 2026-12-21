@@ -43,15 +43,15 @@ export function Records({ records, onPick, editable, admin, onRemove }: RecordsP
             <div className="record">
               <div>
                 <h3>{event.name}</h3>
-                <p>{record.participantName} · {ROLE_LABELS[record.participantRole]}</p>
+                <p>{record.participantName}{(admin || event.allowRoleChoice) && ' · ' + ROLE_LABELS[record.participantRole]}</p>
                 {admin && record.childName !== record.participantName && <p>登记称呼 · {record.childName}</p>}
                 {record.note && <p className="remark">备注 · {record.note}</p>}
                 {admin && <small>{new Date(record.createdAtMs).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })}</small>}
               </div>
               {canChange && <div className="record-actions">
-                <SheetButton className="icon-button" aria-label={'修改 ' + event.name + ' 报名'} onClick={() => onPick(event, record)}><Pencil /></SheetButton>
+                <SheetButton className="icon-button" aria-label={'修改 ' + event.name + ' 报名'} onClick={() => onPick(event, record)}><Pencil />修改</SheetButton>
                 {onRemove && <button className="icon-button danger-text" aria-label={'取消 ' + event.name + ' 报名'}
-                  onClick={() => setConfirmId(record.id)}><Trash2 /></button>}
+                  onClick={() => setConfirmId(record.id)}><Trash2 />取消</button>}
               </div>}
             </div>
             <Expand show={confirmId === record.id && Boolean(canChange)}>
@@ -110,13 +110,13 @@ export function Mine({ records, editable, onPick, onRemove, profile, saveProfile
       setBusy(false);
     }
   }
-  return <div className="content-pair">
+  return <div className="content-pair mine">
     <section className="panel card-panel">
       <div className="panel-heading"><h2><UserRound />我的报名名片</h2>
         {(profile.childName || profile.teacherName) &&
           <button className="subtle" onClick={() => { setDraft(blankProfile); saveProfile(blankProfile); }}>清除名片</button>}
       </div>
-      <p className="desc">只保存在本机浏览器。填一次小名，下次报名自动带入。</p>
+      <p className="desc">名片只存在本机，下次报名自动填好。</p>
       <fieldset className="form-stack" disabled={busy}>
         <Choice label="选择身份" options={[['parent', '我是家长'], ['teacher', '我是老师']]}
           value={draft.identityMode} onChange={(identityMode) => setDraft({ ...draft, identityMode })} />
@@ -137,8 +137,8 @@ export function Mine({ records, editable, onPick, onRemove, profile, saveProfile
         <ErrorMessage message={error} />
       </fieldset>
     </section>
-    <div className="stack">
-      <section className="panel">
+    <div className="stack personal">
+      <section className="panel my-records">
         <div className="panel-heading"><h2><ClipboardList />{preview ? '本机试填记录' : '我已报名的项目'}</h2>
           <span className="meta">{synced ? mine.length + ' 项' : '未同步'}</span>
         </div>
@@ -158,7 +158,7 @@ export function Mine({ records, editable, onPick, onRemove, profile, saveProfile
           <button className="soft" onClick={go}>去挑选项目</button>
         </div>}
       </section>
-      <section className="panel">
+      <section className="panel lookup-panel">
         <h2>查找接龙</h2>
         <p className="desc">换了手机或入口，可按称呼查找。修改请用原浏览器打开原链接，或请管理员帮忙。</p>
         <SearchField value={term} change={setTerm} hint="输入小名、称呼或项目" />

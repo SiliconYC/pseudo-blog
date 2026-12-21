@@ -1,19 +1,38 @@
 import { useId, useRef, useState, useLayoutEffect, type ComponentPropsWithoutRef, type ReactNode } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Check, Copy, LoaderCircle, X } from 'lucide-react';
+import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react';
+import { ArrowLeft, Check, Copy, LoaderCircle, X } from 'lucide-react';
+import { useSheetViewport } from '../viewport';
 import { copyText } from '../data/signup';
 import { companions, type Companion } from '../utils/localProfile';
 
-export function SwitchView({ id, children }: { id: string; children: ReactNode }) {
+function View({ children }: { children: ReactNode }) {
+  const present = useIsPresent();
+  return <motion.div className="view" inert={!present} aria-hidden={!present}
+    initial={{ opacity: 0, y: 8 }}
+    animate={{ opacity: 1, y: 0, transition: { duration: .29, ease: [.2, .85, .28, 1] } }}
+    exit={{ opacity: 0, y: -4, transition: { duration: .17, ease: 'easeOut' } }}>
+    {children}
+  </motion.div>;
+}
+
+export function SwitchView({ id, children, restore }: {
+  id: string; children: ReactNode; restore?: { from: number; to: number };
+}) {
   const reduce = useReducedMotion();
-  return <AnimatePresence initial={false} mode="wait">
-    <motion.div key={id}
-      initial={{ opacity: 0, y: reduce ? 0 : 12 }}
-      animate={{ opacity: 1, y: 0, transition: { duration: reduce ? 0 : 0.32 } }}
-      exit={{ opacity: 0, y: reduce ? 0 : -5, transition: { duration: reduce ? 0 : 0.13 } }}>
-      {children}
-    </motion.div>
-  </AnimatePresence>;
+  const host = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!restore) return;
+    // 新页在首帧前归位。旧页在原位置淡出，避免内容跟着浏览器滚动。
+    window.scrollTo(0, restore.to);
+    const oldView = host.current?.querySelector<HTMLElement>(':scope > [inert]');
+    // 快速点回时 React 会复用正在退场的节点。偏移量只在 inert 期间生效。
+    if (oldView) oldView.style.setProperty('--leave-offset', (window.scrollY - restore.from) + 'px');
+  }, [restore]);
+  return <div className="view-host" ref={host}>
+    {reduce ? <div key={id}>{children}</div> : <AnimatePresence initial={false}>
+      <View key={id}>{children}</View>
+    </AnimatePresence>}
+  </div>;
 }
 
 export function Expand({ show, children }: { show: boolean; children: ReactNode }) {
@@ -45,37 +64,70 @@ export function SheetButton({ onClick, ...props }: ComponentPropsWithoutRef<'but
   }} />;
 }
 
-export function Sheet({ children, title, close, locked }: {
+export function Sheet({ children, title, close, locked, footer, caption, back, kind = 'form' }: {
   children: ReactNode; title: string; close: () => void; locked: boolean;
+  footer?: ReactNode; caption?: ReactNode; back?: () => void; kind?: 'picker' | 'form' | 'info';
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const present = useIsPresent();
+  const previous = useRef<{ height: number; width: number; title: string } | null>(null);
   const reduce = useReducedMotion();
+  const compact = matchMedia('(max-width: 760px)').matches;
+  useSheetViewport(dialog);
   useLayoutEffect(() => {
-    const node = dialog.current!;
-    const previous = document.body.style.overflow;
-    const focus = document.activeElement;
-    document.body.style.overflow = 'hidden';
-    if (node.showModal) node.showModal();
-    else node.setAttribute('open', '');
-    node.querySelector<HTMLButtonElement>('.close')?.focus({ preventScroll: true });
-    return () => {
-      node.close?.();
-      document.body.style.overflow = previous;
-      if (focus instanceof HTMLElement && focus.isConnected) focus.focus({ preventScroll: true });
-    };
-  }, []);
-  return <motion.dialog ref={dialog} aria-label={title} className="overlay"
+    const body = dialog.current!.querySelector<HTMLElement>('.sheet-body')!;
+    const el = panel.current!;
+    const last = previous.current;
+    if (last && title !== last.title) {
+      body.scrollTop = 0;
+      dialog.current!.querySelector<HTMLButtonElement>('.close')?.focus({ preventScroll: true });
+    }
+    const height = el.offsetHeight;
+    const width = el.offsetWidth;
+    previous.current = { height, width, title };
+    if (!last || title === last.title || reduce || !el.animate) return;
+    const animation = el.animate([
+      { height: last.height + 'px', width: last.width + 'px' },
+      { height: height + 'px', width: width + 'px' },
+    ],
+      { duration: 285, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+    return () => animation.cancel();
+  }, [title, reduce]);
+
+  return <motion.dialog ref={dialog} aria-label={title} className="overlay" data-kind={kind}
     initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-    transition={{ duration: reduce ? 0 : 0.22 }}
+    transition={{ duration: reduce ? 0 : 0.23 }}
     onCancel={(e) => { e.preventDefault(); if (!locked) close(); }}
     onClick={(e) => { if (e.target === e.currentTarget && !locked) close(); }}>
-    <motion.div className="sheet" initial={{ y: reduce ? 0 : 65, scale: reduce ? 1 : 0.97 }}
-      animate={{ y: 0, scale: 1 }} exit={{ y: reduce ? 0 : 44, opacity: 0, transition: { duration: reduce ? 0 : 0.18 } }}>
+    <motion.div ref={panel} className="sheet" inert={!present}
+      initial={{ y: reduce ? 0 : compact ? '75%' : 24, scale: reduce || compact ? 1 : 0.965 }}
+      animate={{ y: 0, scale: 1, transition: { duration: reduce ? 0 : 0.39, ease: [0.19, 1, 0.29, 1] } }}
+      exit={{ y: reduce ? 0 : compact ? '50%' : 18, opacity: 0,
+        transition: { duration: reduce ? 0 : 0.23, ease: [0.4, 0, 0.95, 0.6] } }}>
       <div className="sheet-top">
-        <h2>{title}</h2>
+        {back && <button type="button" aria-label="重选项目" className="icon-button sheet-back" disabled={locked} onClick={back}>
+          <ArrowLeft />
+        </button>}
+        <div className="sheet-heading" key={title}>
+          <h2>{title}</h2>
+          {caption && <p className="sheet-caption">{caption}</p>}
+        </div>
         <button className="close icon-button" type="button" aria-label="关闭弹窗" disabled={locked} onClick={close}><X /></button>
       </div>
-      <div className="sheet-body">{children}</div>
+      <div className="sheet-body">
+        <motion.div key={title} className="sheet-view"
+          initial={{ opacity: 0, x: reduce ? 0 : kind === 'picker' ? -12 : 14 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: reduce ? 0 : 0.3 }}>
+          {children}
+        </motion.div>
+      </div>
+      {footer && <div className="sheet-footer" onPointerDown={(event) => {
+        // 输入中点击确认，不让键盘先收起而使按钮在松手前移位。
+        if (event.button === 0 && document.activeElement?.matches('input, textarea') &&
+          (event.target as Element).closest('button')) event.preventDefault();
+      }}>{footer}</div>}
     </motion.div>
   </motion.dialog>;
 }

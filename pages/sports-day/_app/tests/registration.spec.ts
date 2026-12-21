@@ -25,7 +25,9 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', (error) => { throw error; });
 });
 
-const button = (target: Page | Locator, name: string) => target.getByRole('button', { name, exact: true });
+const button = (target: Page | Locator, name: string) => name.includes(' · ')
+  ? target.getByRole('button', { name: new RegExp(name.replace(' · ', '.*\\s') + '$') })
+  : target.getByRole('button', { name, exact: true });
 const dialog = (page: Page) => page.getByRole('dialog');
 const nav = (page: Page, label: string) => page.locator('nav button').filter({ hasText: label });
 
@@ -78,7 +80,7 @@ test('public practice never touches a real class; family card survives reload', 
   await expect(page.locator('pre')).toContainText('非正式名单');
   await start(page);
   await expect(page.locator('.hero-stats b').first()).toHaveText('0');
-  await expect(page.locator('.profile-button')).toHaveText('设置名片');
+  await expect(page.locator('.profile-button')).toHaveText('报名须知');
 });
 
 test('concurrent last seat has one owner; class aliases cannot take over or read notes', async ({ browser, page }) => {
@@ -91,7 +93,10 @@ test('concurrent last seat has one owner; class aliases cannot take over or read
       await dialog(p).getByLabel('宝贝小名').fill('选手' + i);
       await dialog(p).getByLabel(/备注/).fill('私人信息' + i);
     }));
-    await Promise.all(pages.map((p) => button(dialog(p), '确认报名').click()));
+    // 等两个面板都入场再同时提交，避免慢的一端等动画时已经收到另一端的满员通知。
+    const submit = pages.map((p) => button(dialog(p), '确认报名'));
+    await Promise.all(submit.map((item) => item.click({ trial: true })));
+    await Promise.all(submit.map((item) => item.evaluate((el: HTMLButtonElement) => el.click())));
     for (const p of pages) await expect(p.locator('.hero-stats b').first()).toHaveText('1');
     await expect.poll(async () => (await page.locator('.my-name').count()) + (await other.locator('.my-name').count())).toBe(1);
     const winner = await page.locator('.my-name').count() ? page : other;
@@ -222,7 +227,7 @@ test('families may start typing during sign-in, keeping the same form until capa
   await page.route(endpoint, async (route) => { await pause; await route.continue(); });
   await page.goto(invite);
   try {
-    await button(page, '推车运粮 · 先填写').click();
+    await button(page, '推车运粮 · 报名').click();
     await dialog(page).getByLabel('宝贝小名').fill('小萌');
     await expect(button(dialog(page), '正在核实名额…')).toBeDisabled();
   } finally {
@@ -294,7 +299,7 @@ test('signup sheet fades both in and out between frames', async ({ page }) => {
   await expect(button(page, '爬爬乐 · 试报名')).toBeEnabled();
   const samples = await page.evaluate(async () => {
     const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-    const opener = document.querySelector<HTMLButtonElement>('[aria-label="爬爬乐 · 试报名"]')!;
+    const opener = document.querySelector<HTMLButtonElement>('.relay .signup')!;
     opener.click();
     const start = performance.now();
     const entering: number[] = [], leaving: number[] = [];
