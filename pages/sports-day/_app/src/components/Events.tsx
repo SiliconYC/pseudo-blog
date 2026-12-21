@@ -41,7 +41,7 @@ function EventRow({ event, records, open, synced, preview, loading, onPick, inde
   event: SportsEvent; index: number;
 }) {
   const list = groupByEvent(records, event);
-  const mine = list.find((record) => record.mine);
+  const mine = list.find((record) => record.mine || record.recovered);
   const capped = event.maxSlots !== null;
   const full = synced && event.maxSlots !== null && list.length >= event.maxSlots;
   const closed = synced && !open;
@@ -68,7 +68,7 @@ function EventRow({ event, records, open, synced, preview, loading, onPick, inde
       </span>
     </SheetButton>
     {list.length > 0 && <div className="roster" aria-label={event.name + '报名名单'}>
-      {list.map((r, i) => <span key={r.id}>{i > 0 && '、'}<span className={r.mine ? 'my-name' : undefined}>{r.childName || '已报名'}</span></span>)}
+      {list.map((r, i) => <span key={r.id}>{i > 0 && '、'}<span className={r.mine || r.recovered ? 'my-name' : undefined}>{r.childName || '已报名'}</span></span>)}
     </div>}
   </div>;
 }

@@ -130,13 +130,16 @@ test('one-sided writes, owner transfers and post-deadline edits are blocked', as
   await assertFails(signup(alice, key, { ownerId: 'bob' }, updated));
   await assertSucceeds(signup(alice, key, {}, updated));
   await assertFails(updateDoc(doc(alice, base), { open: false }));
-  await assertSucceeds(updateDoc(doc(manager, base), { open: false }));
+  await assertFails(updateDoc(doc(manager, base), { open: false }));
+  await env.withSecurityRulesDisabled(async ctx => {
+    await updateDoc(doc(ctx.firestore() as unknown as Firestore, base), { open: false });
+  });
   await assertFails(remove(alice));
   await assertFails(signup(alice, 'relay_cart-1', {}, { eventId: 'relay_cart' }));
-  await assertSucceeds(remove(manager));
+  await assertFails(remove(manager));
 });
 
-test('organizer needs a verified, allowlisted Google account; no self-granted rights', async () => {
+test('former organizer credentials grant no special access', async () => {
   await assertSucceeds(signup(alice));
   for (const token of [{ ...organizer, email_verified: false }, { ...organizer, email: 'other@example.test' },
     { ...organizer, firebase: { sign_in_provider: 'password', identities: {} } } as const]) {
@@ -145,7 +148,7 @@ test('organizer needs a verified, allowlisted Google account; no self-granted ri
     await assertFails(getDoc(entry(other)));
     await assertFails(updateDoc(doc(other, 'settings/organizer'), { email: token.email }));
   }
-  await assertSucceeds(getDoc(doc(manager, 'settings/organizer')));
-  await assertSucceeds(getDocs(collection(manager, base, 'entries')));
+  await assertFails(getDoc(doc(manager, 'settings/organizer')));
+  await assertFails(getDocs(collection(manager, base, 'entries')));
   await assertFails(updateDoc(doc(manager, 'settings/organizer'), { code: 'abc' }));
 });

@@ -43,11 +43,6 @@ export function nextSlot(event: SportsEvent, ids: Set<string>, randomId: () => s
   throw new SignupError(FULL);
 }
 
-export function match(record: RegistrationRecord, term: string) {
-  return [record.childName, EVENT_MAP[record.eventId].name]
-    .some((value) => value.toLocaleLowerCase().includes(term.trim().toLocaleLowerCase()));
-}
-
 export function eventSummary(records: RegistrationRecord[], event: SportsEvent) {
   const list = groupByEvent(records, event);
   const count = event.maxSlots === null

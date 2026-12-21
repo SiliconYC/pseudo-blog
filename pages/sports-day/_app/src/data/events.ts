@@ -39,6 +39,7 @@ export interface RegistrationRecord {
   eventId: EventId;
   childName: string;
   mine: boolean;
+  recovered?: boolean; // 同名匹配仅供查看，不改变写入权限。
   createdAtMs: number;
   updatedAtMs: number;
   version: string;

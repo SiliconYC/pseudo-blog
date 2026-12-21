@@ -8,14 +8,12 @@ export interface Board {
   watch: (update: Observe, error: (error: unknown) => void) => () => void;
   create: (input: RegistrationInput) => Promise<void>;
   change: (changes: Change[]) => Promise<void>;
-  manage?: { setOpen: (open: boolean) => Promise<void>; leave: () => Promise<void>; code: string };
 }
 
-export type Mode = 'preview' | 'class' | 'admin';
+export type Mode = 'preview' | 'class';
 export type Route = { mode: Mode; code?: string };
 export function route(hash: string): Route {
   const value = hash.slice(1);
-  if (value === 'admin') return { mode: 'admin' };
   if (value === 'join' || value.startsWith('join=')) {
     // 一些分享应用把来源参数追加到了 URL 片段之后。
     const code = new URLSearchParams(value.split('?')[0]).get('join') ?? '';
@@ -77,11 +75,9 @@ export function explain(error: unknown): string {
   if (error instanceof SignupError) return error.message;
   const code = (error as { code?: string })?.code;
   if (code === 'permission-denied') return '没有操作权限或报名状态已变化，请刷新后再试。';
-  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return '登录已取消。';
-  if (code === 'auth/popup-blocked') return '浏览器拦截了登录窗口，请在系统浏览器里打开。';
   return '暂时无法连接报名服务，请检查网络后重试。';
 }
 
-export function requireOpen(open: boolean, admin: boolean) {
-  if (!open && !admin) throw new SignupError(CLOSED);
+export function requireOpen(open: boolean) {
+  if (!open) throw new SignupError(CLOSED);
 }

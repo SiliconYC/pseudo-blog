@@ -63,7 +63,7 @@ const modules = info.imports.filter((item) => item.kind === 'import-statement' &
   .map((item) => '<link rel="modulepreload" href="' + relative(item.path) + '">');
 const cloud = Object.entries(result.metafile.outputs).find(([, item]) => item.entryPoint === 'src/cloud.ts')[0];
 const connections = production ? ['https://identitytoolkit.googleapis.com', 'https://firestore.googleapis.com'] : [];
-const warmup = `if (/^#(?:admin$|join=[0-9a-f]{36})/.test(location.hash)) {
+const warmup = `if (/^#join=[0-9a-f]{36}/.test(location.hash)) {
   for (const url of ${JSON.stringify([...connections, relative(cloud)])}) {
     const link = document.createElement('link');
     link.rel = url.startsWith('.') ? 'modulepreload' : 'preconnect';

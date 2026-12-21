@@ -6,7 +6,6 @@ import { PNG } from 'pngjs';
 import jsQR from 'jsqr';
 
 const db = 'http://127.0.0.1:18080/v1/projects/demo-sports-day/databases/(default)/documents/';
-const manager = 'organizer@example.test';
 let invite = '';
 
 async function seed(path: string, fields: Record<string, object>) {
@@ -21,7 +20,6 @@ test.beforeEach(async ({ page }) => {
   const code = randomBytes(18).toString('hex');
   invite = './#join=' + code;
   await seed('days/' + code, { open: { booleanValue: true } });
-  await seed('settings/organizer', { email: { stringValue: manager }, code: { stringValue: code } });
   page.on('pageerror', (error) => { throw error; });
 });
 
@@ -44,19 +42,6 @@ async function signup(page: Page, item: string, name: string) {
   await button(dialog(page), '确认报名').click();
   await expect(dialog(page)).toHaveCount(0);
   await expect(page.locator('.roster').filter({ hasText: name }).first()).toBeVisible();
-}
-
-async function login(page: Page, email = manager) {
-  await page.goto('./#admin');
-  const [popup] = await Promise.all([page.waitForEvent('popup'), button(page, '使用 Google 登录').click()]);
-  await popup.waitForLoadState();
-  if (await popup.getByText(email, { exact: true }).count()) {
-    await popup.getByText(email, { exact: true }).first().click();
-  } else {
-    await popup.getByText('Add new account').click();
-    await popup.locator('#email-input').fill(email);
-    await popup.getByText('Sign in with Google.com', { exact: true }).click();
-  }
 }
 
 test('public practice never touches a real class; family card survives reload', async ({ page }) => {
@@ -173,7 +158,7 @@ test('profile save, edit, undo, synchronized rename, parent-only and batch clear
   await button(page, '撤销').click();
   await expect(page.locator('.records li')).toHaveCount(4);
   await expect(page.locator('.records')).toContainText('陈小米');
-  await button(page, '清空我的 4 项报名').click();
+  await button(page, '清空本机 4 项报名').click();
   await button(page, '确认清空').click();
   await expect(page.locator('.records li')).toHaveCount(0);
   await nav(page, '项目报名').click();
@@ -189,7 +174,7 @@ test('a family can clear nine registrations across transaction boundaries and re
   await button(dialog(page), '确认报名').click();
   await expect(dialog(page)).toHaveCount(0);
   await nav(page, '我的报名').click();
-  await button(page, '清空我的 9 项报名').click();
+  await button(page, '清空本机 9 项报名').click();
   await button(page, '确认清空').click();
   await expect(page.locator('.records li')).toHaveCount(0);
   await page.reload();
@@ -197,46 +182,46 @@ test('a family can clear nine registrations across transaction boundaries and re
   await expect(page.locator('.hero-stats b').last()).toHaveText('35');
 });
 
-test('authorized organizer can export Chinese CSV, close, correct, supplement and reopen; signing out keeps the parent session', async ({ page }) => {
+test('a fresh browser can export all rows, recover by name and avoid duplicate seats', async ({ page, browser }) => {
   await start(page);
+  await signup(page, '扛甘蔗', '陈小云');
   await signup(page, '五谷丰收', '陈小云');
-  await login(page);
-  await expect(button(page, '退出登录')).toBeVisible();
-  await expect(page.locator('.records')).toContainText('陈小云');
-  await page.getByRole('searchbox').fill('陈小云');
-  const [download] = await Promise.all([page.waitForEvent('download'), button(page, '导出 CSV').click()]);
-  const text = await readFile(await download.path(), 'utf8');
-  expect(text).toContain('陈小云');
-  expect(text).toContain('孩子姓名');
-  await button(page, '截止报名').click();
-  await button(page, '确认截止').click();
-  await expect(button(page, '重新开放报名')).toBeVisible();
-  await button(page, '修改 五谷丰收 报名').click();
-  await dialog(page).getByLabel('孩子姓名').fill('陈小风');
-  await button(dialog(page), '保存修改').click();
-  await expect(dialog(page)).toHaveCount(0);
-  await button(page, '查看全部').click();
-  await expect(page.locator('.records')).toContainText('陈小风');
-  await page.locator('.admin-events button').filter({ hasText: '扛甘蔗' }).click();
-  await button(page, '补录报名').click();
-  await dialog(page).getByLabel('孩子姓名').fill('陈小雨');
-  await button(dialog(page), '确认补录').click();
-  await expect(dialog(page)).toHaveCount(0);
-  await expect(page.locator('.records')).toContainText('陈小雨');
-  await button(page, '重新开放报名').click();
-  await button(page, '确认开放').click();
-  await expect(button(page, '截止报名')).toBeVisible();
-  await button(page, '退出登录').click();
-  await expect(button(page, '使用 Google 登录')).toBeVisible();
-  await start(page);
-  await expect(page.locator('.my-name')).toHaveText('陈小风');
-  await expect(page.locator('.roster').filter({ hasText: '陈小雨' })).toHaveCount(1);
+  const other = await browser.newPage({ baseURL: test.info().project.use.baseURL });
+  try {
+    await start(other);
+    await expect(button(other, '找回报名')).toBeVisible();
+    await nav(other, '接龙汇总').click();
+    const [download] = await Promise.all([other.waitForEvent('download'), button(other, '导出 CSV').click()]);
+    const text = await readFile(await download.path(), 'utf8');
+    expect(text).toContain('孩子姓名');
+    expect(text.match(/陈小云/g)).toHaveLength(2);
+    await nav(other, '项目报名').click();
+    await button(other, '扛甘蔗 · 报名').click();
+    await dialog(other).getByLabel('孩子姓名').fill('陈小云');
+    await button(other, '找回已有报名').click();
+    await expect(other.locator('.records li')).toHaveCount(2);
+    await expect(other.locator('.records button')).toHaveCount(0);
+    await other.reload();
+    await expect(button(other, '扛甘蔗 · 已报名')).toBeDisabled();
+    await expect(button(other, '五谷丰收 · 已报名')).toBeDisabled();
+    await expect(other.locator('.hero-stats b').first()).toHaveText('2');
+    await signup(other, '剥玉米', '陈小云');
+    await expect(page.locator('.hero-stats b').first()).toHaveText('3');
+    await nav(other, '我的报名').click();
+    await button(other, '只是同名，不合并').click();
+    await expect(other.locator('.records li')).toHaveCount(1);
+    await other.reload();
+    await expect(button(other, '扛甘蔗 · 报名')).toBeEnabled();
+    await expect(button(other, '剥玉米 · 已报名')).toBeDisabled();
+  } finally {
+    await other.close();
+  }
 });
 
-test('unlisted Google user is denied and an invalid link never appears live', async ({ page }) => {
-  await login(page, 'not-a-manager@example.test');
-  await expect(page.getByRole('alert')).toContainText('没有管理权限');
-  await expect(button(page, '导出 CSV')).toHaveCount(0);
+test('no management page and invalid links never appear live', async ({ page }) => {
+  await page.goto('./#admin');
+  await expect(page.locator('.notice.preview')).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('管理员入口');
   await page.goto('./#join=invalid');
   await expect(page.locator('.notice')).toContainText('班级链接不完整');
   await expect(page.locator('.status.live')).toHaveCount(0);
@@ -285,7 +270,8 @@ test('a failed anonymous sign-in offers a message only, then reconnects without 
 });
 
 test('both invitation posters decode to the same class, with the correct hosting paths', async ({ page }) => {
-  await login(page);
+  await start(page);
+  await nav(page, '接龙汇总').click();
   await button(page, '报名海报').click();
   const image = dialog(page).getByRole('img');
   const hash = invite.slice(2);

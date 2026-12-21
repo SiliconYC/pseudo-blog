@@ -11,7 +11,8 @@ export default defineConfig({
   testMatch: '**/*.spec.ts',
   outputDir: '../../../本地测试留痕/运动会/报名/playwright',
   reporter: 'line',
-  workers: 1,
+  // 每个用例使用独立班级，浏览器测试不再修改全局管理员配置。
+  workers: 2,
   timeout: 45000,
   expect: { timeout: 7000 },
   use: { baseURL, locale: 'zh-CN', trace: 'retain-on-failure', screenshot: 'only-on-failure' },

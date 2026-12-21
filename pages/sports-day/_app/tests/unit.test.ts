@@ -59,7 +59,7 @@ test('an incomplete invitation never opens the practice store', () => {
   assert.equal(route('#join').mode, 'class');
   assert.equal(route('#join=' + 'b'.repeat(36) + '?from=groupmessage').code, 'b'.repeat(36));
   assert.equal(route('#join=' + 'b'.repeat(36) + '&from=groupmessage').code, 'b'.repeat(36));
-  assert.equal(route('#admin').mode, 'admin');
+  assert.equal(route('#admin').mode, 'preview');
   assert.equal(route('#').mode, 'preview');
   assert.equal(route('#join=' + 'b'.repeat(36)).code, 'b'.repeat(36));
 });

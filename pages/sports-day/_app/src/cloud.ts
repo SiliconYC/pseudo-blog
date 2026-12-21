@@ -1,11 +1,11 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import {
-  browserSessionPersistence, browserLocalPersistence, connectAuthEmulator, getAuth, GoogleAuthProvider,
-  indexedDBLocalPersistence, initializeAuth, inMemoryPersistence, setPersistence,
-  signInAnonymously, signInWithPopup, signOut, type Auth,
+  browserLocalPersistence, connectAuthEmulator, getAuth,
+  indexedDBLocalPersistence, initializeAuth, inMemoryPersistence,
+  signInAnonymously,
 } from 'firebase/auth';
 import {
-  collection, connectFirestoreEmulator, doc, getDocFromServer, getFirestore, onSnapshot, query,
+  collection, connectFirestoreEmulator, doc, getFirestore, onSnapshot, query,
   runTransaction, serverTimestamp, where, type DocumentData, type Firestore, type Timestamp,
 } from 'firebase/firestore';
 import config from './firebase.web.json';
@@ -15,15 +15,14 @@ import { requireOpen, type Board, type Change, type Route } from './board';
 
 declare const __EMULATOR__: boolean;
 
-function services(admin: boolean) {
-  // 管理员与家长使用独立的身份缓存，老师登录和退出不会改动本机的家庭记录。
-  const name = admin ? 'sunny-organizer' : 'sunny-family';
+function services() {
+  const name = 'sunny-family';
   const existing = getApps().some((app) => app.name === name);
   const app = existing ? getApp(name) : initializeApp(__EMULATOR__ ? {
     projectId: 'demo-sports-day', apiKey: 'demo-key', appId: 'demo-app', authDomain: 'localhost',
   } : config, name);
   // 家长无需第三方登录弹窗，移动端也无需在首屏探测 Google 登录 iframe。
-  const auth = existing || admin ? getAuth(app) : initializeAuth(app, {
+  const auth = existing ? getAuth(app) : initializeAuth(app, {
     persistence: [indexedDBLocalPersistence, browserLocalPersistence, inMemoryPersistence],
   });
   const db = getFirestore(app);
@@ -34,47 +33,27 @@ function services(admin: boolean) {
   return { auth, db };
 }
 
-export async function managerLogin() {
-  const { auth } = services(true);
-  const provider = new GoogleAuthProvider();
-  provider.setCustomParameters({ prompt: 'select_account' });
-  await signInWithPopup(auth, provider);
-}
-
 let authPending: Promise<unknown> | undefined;
-export async function connect(route: Route): Promise<Board | null> {
-  const admin = route.mode === 'admin';
-  const { auth, db } = services(admin);
-  let code = route.code;
+export async function connect(route: Route): Promise<Board> {
+  const code = route.code;
+  if (!code) throw new SignupError('班级链接不完整，请重新打开老师分享的链接。');
+  const { auth, db } = services();
   await auth.authStateReady();
-  if (admin) {
-    await setPersistence(auth, browserSessionPersistence);
-    if (!auth.currentUser) return null;
-    try {
-      code = (await getDocFromServer(doc(db, 'settings', 'organizer'))).data()?.code;
-    } catch (error) {
-      if ((error as { code?: string }).code !== 'permission-denied') throw error;
-      await signOut(auth);
-      throw new SignupError('这个 Google 账号没有管理权限，请使用活动管理员的账号。');
-    }
-  } else {
-    if (!code) throw new SignupError('班级链接不完整，请重新打开老师分享的链接。');
-    if (!auth.currentUser) {
-      authPending ??= signInAnonymously(auth).finally(() => { authPending = undefined; });
-      await authPending;
-    }
+  if (!auth.currentUser) {
+    authPending ??= signInAnonymously(auth).finally(() => { authPending = undefined; });
+    await authPending;
   }
-  if (!code || !/^[a-f0-9]{36}$/.test(code) || !auth.currentUser) {
+  if (!/^[a-f0-9]{36}$/.test(code) || !auth.currentUser) {
     throw new SignupError('班级链接无效，请联系老师。');
   }
-  return firebaseBoard(db, auth.currentUser.uid, code, admin ? auth : undefined);
+  return firebaseBoard(db, auth.currentUser.uid, code);
 }
 
 function version(value: Timestamp) {
   return value.seconds + '.' + value.nanoseconds;
 }
 
-export function firebaseBoard(db: Firestore, uid: string, code: string, admin?: Auth): Board {
+export function firebaseBoard(db: Firestore, uid: string, code: string): Board {
   const day = doc(db, 'days', code);
   const entries = collection(day, 'entries');
   const roster = collection(day, 'roster');
@@ -122,7 +101,6 @@ export function firebaseBoard(db: Firestore, uid: string, code: string, admin?: 
           const entry = privateEntries.get(id);
           // 分开订阅的两份快照可能先后抵达，只用同一版本判断归属。
           const own = entry && version(entry.card.updatedAt) === version(card.updatedAt) ? entry : undefined;
-          if (admin && !own) return;
           records.push({
             id, eventId: card.eventId, createdAtMs: card.createdAt.toMillis(),
             updatedAtMs: card.updatedAt.toMillis(), version: version(card.updatedAt),
@@ -155,7 +133,7 @@ export function firebaseBoard(db: Firestore, uid: string, code: string, admin?: 
           fresh[1] = !snapshot.metadata.fromCache;
           publish();
         }, fail),
-        onSnapshot(admin ? entries : query(entries, where('ownerId', '==', uid)), options, (snapshot) => {
+        onSnapshot(query(entries, where('ownerId', '==', uid)), options, (snapshot) => {
           if (snapshot.metadata.hasPendingWrites) return;
           privateEntries = new Map(snapshot.docs.map((item) => [item.id, item.data()]));
           fresh[2] = !snapshot.metadata.fromCache;
@@ -169,7 +147,7 @@ export function firebaseBoard(db: Firestore, uid: string, code: string, admin?: 
     },
 
     async create(input) {
-      requireOpen(active, Boolean(admin));
+      requireOpen(active);
       const clean = normalize(input);
       const event = EVENT_MAP[clean.eventId];
       const randomId = doc(roster).id;
@@ -188,7 +166,7 @@ export function firebaseBoard(db: Firestore, uid: string, code: string, admin?: 
     },
 
     async change(changes) {
-      requireOpen(active, Boolean(admin));
+      requireOpen(active);
       // 每项双写会在服务端双向检查 getAfter，分批留出规则文档读取额度。
       for (let start = 0; start < changes.length; start += 8) {
         try {
@@ -199,17 +177,5 @@ export function firebaseBoard(db: Firestore, uid: string, code: string, admin?: 
         }
       }
     },
-
-    manage: admin ? {
-      code,
-      async setOpen(open) {
-        await runTransaction(db, async (tx) => {
-          const snapshot = await tx.get(day);
-          if (!snapshot.exists()) throw new SignupError('未找到活动。');
-          tx.update(day, { open });
-        });
-      },
-      leave: () => signOut(admin),
-    } : undefined,
   };
 }

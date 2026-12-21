@@ -84,11 +84,8 @@ main { padding-top: 24px; padding-bottom: 36px; }
 .notice button { flex: none; padding: 5px; }
 .notice.preview { background: transparent; color: #736348; margin: -9px 0 14px; padding: 0; font-size: 13px; }
 
-footer { display: flex; justify-content: center; margin-top: 20px; }
-.admin-link { font-size: 13px; font-weight: 500; min-height: 42px; color: var(--muted); }
-.admin-link svg { width: 16px; height: 16px; }
 
-/* 表单、个人页面与管理端 */
+/* 表单、个人页面与汇总 */
 .panel { background: #fff; border-radius: 22px; border: 1px solid var(--border); box-shadow: var(--shadow); }
 .record, .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .meta { color: var(--muted); font-size: 14px; }
@@ -99,8 +96,8 @@ footer { display: flex; justify-content: center; margin-top: 20px; }
 .form-stack > div:empty { display: none; }
 .centered { max-width: 780px; margin-inline: auto; }
 .panel-heading { flex-wrap: wrap; }
-.panel h2, .admin h1 { display: flex; align-items: center; gap: 8px; }
-.panel h2 svg, .admin h1 svg { color: var(--leaf); width: 22px; }
+.panel h2 { display: flex; align-items: center; gap: 8px; }
+.panel h2 svg { color: var(--leaf); width: 22px; }
 .panel h1 { font-size: 24px; }
 .desc { color: var(--muted); margin: 10px 0 18px; font-size: 14px; line-height: 1.75; }
 .help { font-size: 13px; padding-top: 8px; color: var(--muted); }
@@ -138,9 +135,6 @@ input, textarea {
 }
 input::placeholder { color: #697b70; }
 input:focus:not([readonly]), textarea:focus:not([readonly]) { outline: none; background: white; border-color: #19815d; box-shadow: 0 0 0 4px #19815d1f; }
-.search { position: relative; }
-.search svg { position: absolute; left: 14px; width: 18px; height: 100%; color: var(--muted); }
-.search input { padding-left: 42px; }
 .choices { display: flex; padding: 4px; background: #f4f5ed; gap: 3px; border-radius: 16px; }
 .field-title + .choices { margin-top: 8px; }
 .choices button { position: relative; isolation: isolate; flex: 1; min-height: 43px; border-radius: 12px; background: transparent; font-size: 14px; color: var(--muted); }
@@ -170,15 +164,8 @@ input:focus:not([readonly]), textarea:focus:not([readonly]) { outline: none; bac
 .summary-group strong { font-size: 15px; }
 .summary-group p { font-size: 14px; color: #486154; margin-top: 4px; }
 .summary-group small { margin-left: auto; white-space: nowrap; }
-.login { max-width: 460px; margin: 9vh auto; text-align: center; }
-.login img { margin: 0 auto 18px; }
-.login .admin-link { margin-top: 15px; }
 .poster { padding-top: 15px; text-align: center; }
 .poster img { max-height: 54vh; max-width: 100%; margin: 0 auto 15px; border-radius: 12px; animation: appear .3s var(--ease); }
-.admin-events { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px,1fr)); gap: 10px; margin-top: 15px; }
-.admin-events button { border-radius: 17px; font-size: 14px; background: #f6f7ee; align-items: start; flex-direction: column; padding: 14px; text-align: left; border: 1px solid transparent; }
-.admin-events b { color: var(--leaf); font-size: 18px; }
-.admin-events button[aria-pressed="true"] { background: #edf7e5; border-color: #6ba669; }
 
 
 .mine { grid-template-areas: "records card"; }
@@ -207,12 +194,11 @@ input:focus:not([readonly]), textarea:focus:not([readonly]) { outline: none; bac
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (hover: hover) and (pointer: fine) {
-  .subtle:hover, .admin-link:hover { color: #175f38; }
+  .subtle:hover { color: #175f38; }
   .soft:hover, .icon-button:hover { background: #dfeeda; }
   .primary:hover:not(:disabled) { background: #096748; transform: translateY(-1px); }
   .danger-text:hover { background: #ffebe4; }
   .danger:hover { background: #a73425; }
-  .admin-events button:hover { border-color: #8abc8a; }
 }
 @media (max-width: 1050px) { .page-width { width: calc(100% - 56px); } }
 @media (max-width: 900px) { .page-width { width: calc(100% - 40px); } }
@@ -229,11 +215,7 @@ input:focus:not([readonly]), textarea:focus:not([readonly]) { outline: none; bac
   .content-pair, .stack { gap: 14px; }
   .panel-heading { gap: 9px; }
   .panel-heading .primary { font-size: 13px; padding: 10px 13px; }
-  .admin-events { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .admin-events button { padding: 12px; }
-  .admin-events b { font-size: 16px; }
-  .admin .toolbar { flex-wrap: wrap; }
-  .admin .toolbar > button { padding: 10px 12px; font-size: 13px; }
+  .summary .toolbar > button { padding: 10px 12px; font-size: 13px; }
   .toast-host { bottom: calc(86px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 400px) {
@@ -261,3 +243,6 @@ input:focus:not([readonly]), textarea:focus:not([readonly]) { outline: none; bac
 .confirmed-name svg { width: 18px; }
 .summary-group li > div { min-width: 0; overflow-wrap: anywhere; flex: 1; }
 .summary-group small { flex: none; }
+
+.summary .toolbar { margin-bottom: 16px; }
+.record > small { white-space: nowrap; }

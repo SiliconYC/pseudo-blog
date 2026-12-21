@@ -1,4 +1,4 @@
-export interface Profile { childName: string }
+export interface Profile { childName: string; separate?: boolean }
 export const blankProfile: Profile = { childName: '' };
 
 export function profileKey(board?: string) {
@@ -7,8 +7,8 @@ export function profileKey(board?: string) {
 
 export function loadProfile(key: string): Profile {
   try {
-    const name = JSON.parse(localStorage.getItem(key) ?? '{}').childName;
-    return typeof name === 'string' ? { childName: name } : blankProfile;
+    const data = JSON.parse(localStorage.getItem(key) ?? '{}');
+    return typeof data.childName === 'string' ? { childName: data.childName, separate: data.separate === true } : blankProfile;
   } catch {
     return blankProfile;
   }

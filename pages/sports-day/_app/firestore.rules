@@ -5,18 +5,6 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // 授权账号和班级邀请码仅由项目所有者在数据库中配置。
-    function organizer() {
-      return authenticated() &&
-        request.auth.token.firebase.sign_in_provider == 'google.com' &&
-        request.auth.token.email_verified == true &&
-        request.auth.token.email == get(/databases/$(database)/documents/settings/organizer).data.email;
-    }
-
-    match /settings/organizer {
-      allow get: if organizer();
-    }
-
     match /days/{code} {
       function member() {
         return authenticated() && code.matches('^[a-f0-9]{36}$') &&
@@ -29,8 +17,6 @@ service cloud.firestore {
       }
 
       allow get: if authenticated() && code.matches('^[a-f0-9]{36}$');
-      allow update: if organizer() && request.resource.data.open is bool &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['open']);
 
       function validName(value) {
         return value is string && value.size() <= 128 && value.matches('^\\S(.*\\S)?$');
@@ -63,10 +49,10 @@ service cloud.firestore {
           return authenticated() && resource.data.ownerId == request.auth.uid;
         }
         function canEdit() {
-          return (mine() && accepting()) || organizer();
+          return mine() && accepting();
         }
-        allow read: if member() && (mine() || organizer());
-        allow create: if (accepting() || organizer()) &&
+        allow read: if member() && mine();
+        allow create: if accepting() &&
           request.resource.data.ownerId == request.auth.uid &&
           request.resource.data.card.createdAt == request.time &&
           validEntry(key, request.resource.data);

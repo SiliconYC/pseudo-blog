@@ -4,7 +4,6 @@ import { explain, previewBoard, type Board, type Route, type Snapshot } from './
 type Model = Snapshot & {
   board?: Board;
   message?: string;
-  login?: boolean;
   loading: boolean;
 };
 const initial: Model = { loading: true, synced: false, records: [], open: false };
@@ -12,20 +11,7 @@ const initial: Model = { loading: true, synced: false, records: [], open: false 
 export function useBoard(route: Route) {
   const [attempt, setAttempt] = useState(0);
   const [model, setModel] = useState(initial);
-  const [signingIn, setSigningIn] = useState(false);
   const retry = () => setAttempt((n) => n + 1);
-  const signIn = async () => {
-    setSigningIn(true);
-    try {
-      await (await import('./cloud')).managerLogin();
-      retry();
-    } catch (error) {
-      setModel({ ...initial, loading: false, login: true, message: explain(error) });
-    } finally {
-      setSigningIn(false);
-    }
-  };
-
   useEffect(() => {
     let stopped = false;
     let unsubscribe: (() => void) | undefined;
@@ -35,16 +21,11 @@ export function useBoard(route: Route) {
     }, 10000);
     function fail(error: unknown) {
       clearTimeout(timer);
-      if (!stopped) setModel({ ...initial, loading: false, login: route.mode === 'admin', message: explain(error) });
+      if (!stopped) setModel({ ...initial, loading: false, message: explain(error) });
     }
     async function start() {
       const board = route.mode === 'preview' ? previewBoard() : await (await import('./cloud')).connect(route);
       if (stopped) return;
-      if (!board) {
-        clearTimeout(timer);
-        setModel({ ...initial, loading: false, login: true });
-        return;
-      }
       unsubscribe = board.watch((result) => {
         clearTimeout(timer);
         if (!stopped) setModel({ ...result, board, loading: false });
@@ -65,7 +46,5 @@ export function useBoard(route: Route) {
     };
   }, [route, attempt]);
 
-  return { ...model, signIn, signingIn, retry };
+  return { ...model, retry };
 }
-
-export type ModelState = ReturnType<typeof useBoard>;

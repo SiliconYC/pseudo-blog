@@ -114,8 +114,7 @@ nav button b { font-size: 11px; font-weight: 700; line-height: 19px; min-width: 
   transition: transform .45s var(--ease);
 }
 .signup .event-icon { --size: 80px; }
-.record h3, .admin-events button > span:first-child { display: flex; align-items: center; gap: 7px; }
-.admin-events button > span:first-child { flex-wrap: wrap; }
+.record h3 { display: flex; align-items: center; gap: 7px; }
 .other-family .subtle { min-height: 44px; }
 .other-family .soft { margin: 0 8px 8px 0; padding: 6px 10px; }
 .category {
@@ -283,7 +282,8 @@ nav button b { font-size: 11px; font-weight: 700; line-height: 19px; min-width: 
   .hero-stats b { font-size: 13px; }
   .hero-stats i { height: 10px; }
   /* 从长名单筛到单项时仍有足够的滚动空间，把筛选栏留在手指下面。 */
-  .catalog { min-height: calc(100vh - 114px); min-height: calc(100dvh - 114px); }
+  /* 短列表也为吸顶筛选栏保留一屏滚动空间。 */
+  .catalog { min-height: calc(100vh - 54px); min-height: calc(100dvh - 54px); }
   .filter {
     position: sticky; top: 0; z-index: 5; gap: 0;
     margin: -5px -16px 6px; padding: 5px 14px 7px;
