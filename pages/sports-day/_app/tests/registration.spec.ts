@@ -418,3 +418,53 @@ test('matching names can rename and cancel across browsers while other names rem
     await other.close();
   }
 });
+
+test('slow commit stays visibly pending, then shows one confirmed seat', async ({ page }) => {
+  await start(page);
+  let release!: () => void;
+  const gate = new Promise<void>(r => { release = r; });
+  let requests = 0;
+  await page.route('**/documents:commit', async route => {
+    requests++;
+    await gate;
+    await route.continue();
+  });
+  await button(page, '扛甘蔗 · 报名').click();
+  await page.getByLabel('孩子姓名').fill('林小云');
+  await button(page, '确认报名').click();
+  try {
+    await expect(page.locator('.sending')).toContainText('林小云 · 扛甘蔗');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.sending')).toContainText('等待云端确认');
+    await expect(dialog(page).locator('button')).toHaveCount(0);
+    await expect(page.locator('.toast, .my-name')).toHaveCount(0);
+  } finally { release(); }
+  await expect(page.locator('.toast')).toContainText('报名成功');
+  await expect(page.locator('.my-name')).toHaveText('林小云');
+  await expect(button(page, '扛甘蔗 · 已报名')).toBeDisabled();
+  expect(requests).toBe(1);
+});
+
+test('lost request never announces success or discards the entered name', async ({ page }) => {
+  await start(page);
+  await page.route('**/documents:commit', route => route.abort());
+  await button(page, '扛甘蔗 · 报名').click();
+  await page.getByLabel('孩子姓名').fill('林小云');
+  await button(page, '确认报名').click();
+  await expect(dialog(page)).toContainText('尚未确认报名结果');
+  await expect(page.getByLabel('孩子姓名')).toHaveValue('林小云');
+  await expect(page.locator('.toast, .my-name')).toHaveCount(0);
+});
+
+test('a confirmed commit updates the list even without a live push', async ({ page }) => {
+  await start(page);
+  // 只模拟成功回执，不写入模拟器，因此不会有对应的名单推送。
+  await page.route('**/documents:commit', route => route.fulfill({ json: {
+    writeResults: [{}, { transformResults: [{ timestampValue: new Date().toISOString() }] }],
+  } }));
+  await signup(page, '扛甘蔗', '林小云');
+  await expect(button(page, '扛甘蔗 · 已报名')).toBeDisabled();
+  await expect(page.locator('.hero-stats b').first()).toHaveText('1');
+  await nav(page, '接龙汇总').click();
+  await expect(page.locator('.summary-names')).toHaveText('林小云');
+});

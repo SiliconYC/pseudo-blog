@@ -129,6 +129,7 @@ export function Sheet({ children, title, close, locked, footer, caption, back, k
     const width = el.offsetWidth;
     previous.current = { height, width, title };
     if (!last || title === last.title || reduce || !el.animate) return;
+    if (kind === 'confirm' && !footer) return;
     if (kind === 'confirm' || kind === 'form') {
       const enter = el.animate([{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'scale(1)' }],
         { duration: 220, easing: 'ease-out' });
@@ -164,7 +165,7 @@ export function Sheet({ children, title, close, locked, footer, caption, back, k
       </div>}
       <div className="sheet-body">
         <motion.div key={title} className="sheet-view"
-          initial={{ opacity: 0, x: reduce ? 0 : kind === 'picker' ? -12 : 14 }}
+          initial={kind === 'confirm' && !footer ? false : { opacity: 0, x: reduce ? 0 : kind === 'picker' ? -12 : 14 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: reduce ? 0 : 0.3 }}>
           {children}

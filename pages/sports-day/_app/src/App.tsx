@@ -68,17 +68,8 @@ export default function App({ route }: { route: Route }) {
   useEffect(() => {
     if (!toast || restoring) return;
     const dismiss = () => setToast(undefined);
-    const timer = window.setTimeout(dismiss, toast.undo ? 6800 : toast.detail ? 4800 : 2800);
-    // 继续浏览下一项时让出触摸区域，保留撤销操作的完整时间。
-    if (toast.detail) {
-      window.addEventListener('touchmove', dismiss, { passive: true });
-      window.addEventListener('wheel', dismiss, { passive: true });
-    }
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener('touchmove', dismiss);
-      window.removeEventListener('wheel', dismiss);
-    };
+    const timer = window.setTimeout(dismiss, toast.undo || toast.detail ? 6800 : 2800);
+    return () => clearTimeout(timer);
   }, [toast, restoring]);
 
   function ready(): Board {
@@ -152,7 +143,7 @@ export default function App({ route }: { route: Route }) {
     <main className="page-width">
       {preview ? <div className="notice preview">仅供本机试填，正式报名请用班级群里的链接。</div> :
         !synced && !loading ? <div className="notice offline" role="status">
-          <span>{model.message || '当前网络已断开。'} 可先填信息，私发老师确认。</span>
+          <span>{model.message || (navigator.onLine ? '正在重新同步名单。' : '当前网络已断开。')} 可先填信息，私发老师确认。</span>
           <button onClick={model.retry}><RefreshCw />重试</button></div> :
         synced && !open && <div className="notice">本次报名已截止，如需变更请联系老师。</div>}
       <SwitchView id={tab} restore={restore}>

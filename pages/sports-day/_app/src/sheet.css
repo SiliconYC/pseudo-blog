@@ -178,3 +178,8 @@
   .overlay[data-tiny][data-kind="form"] .sheet { width: min(620px, 100%); }
   .overlay[data-tiny][data-kind="form"] .sheet-footer { padding-block: 0; }
 }
+
+.sending { display: grid; justify-items: center; gap: 8px; text-align: center; color: #145743; }
+.sending > svg { width: 30px; height: 30px; }
+.sending h2 { font-size: 18px; }
+.sending p { font-size: 15px; overflow-wrap: anywhere; color: #46645a; }

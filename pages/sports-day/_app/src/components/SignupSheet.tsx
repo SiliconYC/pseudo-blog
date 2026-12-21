@@ -34,7 +34,7 @@ export function SignupSheet({ event: preset, records, synced, loading, open, pre
       setSlow(false);
       return;
     }
-    const timer = window.setTimeout(() => setSlow(true), 8000);
+    const timer = window.setTimeout(() => setSlow(true), 1800);
     return () => clearTimeout(timer);
   }, [busy]);
   const [error, setError] = useState<string>();
@@ -115,21 +115,29 @@ export function SignupSheet({ event: preset, records, synced, loading, open, pre
     }
   }
 
-  const blocked = busy || loading || ((closed || full) && !found) || already;
-  const action = busy ? <><Spinner />提交中…</> : loading ? <><Spinner />正在核实名额…</> :
+  if (busy) return <Sheet kind="confirm" title="正在报名" close={close} locked>
+    <div className="sending" role="status">
+      <Spinner />
+      <h2>{slow ? '等待云端确认…' : '正在提交…'}</h2>
+      <p>{name} · {event.name}</p>
+    </div>
+  </Sheet>;
+
+  const blocked = loading || ((closed || full) && !found) || already;
+  const action = loading ? <><Spinner />正在核实名额…</> :
     found ? '找回已有报名' : closed ? '报名已截止' : already ? '已报名' :
     full ? '已报满' : !synced ? '生成报名信息' : preview ? '保存试填' : '确认报名';
 
-  return <Sheet kind={fixed ? 'confirm' : 'form'} title={title} close={close} locked={busy && !slow}
-    back={preset || busy || fixed ? undefined : back}
+  return <Sheet kind={fixed ? 'confirm' : 'form'} title={title} close={close} locked={false}
+    back={preset || fixed ? undefined : back}
     footer={<>
-      {fixed && <button type="button" className="soft close" disabled={busy && !slow} onClick={close}>取消</button>}
+      {fixed && <button type="button" className="soft close" onClick={close}>取消</button>}
       {manual && !synced && !loading && name ?
         <CopyButton text={manualText} label="复制报名信息" className="primary wide" /> :
         <button className="primary wide" form={formId} type="submit" disabled={blocked}>{action}</button>}
     </>}>
     <form id={formId} noValidate onSubmit={submit}>
-      <fieldset className="form-stack" disabled={busy}>
+      <fieldset className="form-stack">
         {fixed ? <h2 className="signup-question">{title}</h2> :
           <label>孩子姓名
             {fieldError && <small role="alert" className="field-error">{fieldError}</small>}
@@ -141,9 +149,6 @@ export function SignupSheet({ event: preset, records, synced, loading, open, pre
           </label>}
         {found && <p className="help">这个姓名已报过该项目。</p>}
         <ErrorMessage message={error} />
-        <Expand show={busy && slow}>
-          <p className="warning" role="status">仍在等待确认，请勿重复提交。</p>
-        </Expand>
         <Expand show={!synced && manual && Boolean(name)}>
           <div className="manual">
             <p>尚未报名，请私发老师确认。</p>
