@@ -39,7 +39,7 @@ export interface RegistrationRecord {
   eventId: EventId;
   childName: string;
   mine: boolean;
-  recovered?: boolean; // 同名匹配仅供查看，不改变写入权限。
+  recovered?: boolean; // 其他浏览器登记的同名项目。
   createdAtMs: number;
   updatedAtMs: number;
   version: string;

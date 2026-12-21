@@ -246,3 +246,7 @@ input:focus:not([readonly]), textarea:focus:not([readonly]) { outline: none; bac
 
 .summary .toolbar { margin-bottom: 16px; }
 .record > small { white-space: nowrap; }
+
+.card-panel .leave-name { display: flex; color: #75533f; margin-top: 10px; }
+.card-panel .confirm { margin-top: 14px; overflow-wrap: anywhere; }
+.card-panel .confirm button { flex: 1; }

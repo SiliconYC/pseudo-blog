@@ -1,4 +1,4 @@
-export interface Profile { childName: string; separate?: boolean }
+export interface Profile { childName: string; separate?: boolean; others?: string[] }
 export const blankProfile: Profile = { childName: '' };
 
 export function profileKey(board?: string) {
@@ -8,7 +8,11 @@ export function profileKey(board?: string) {
 export function loadProfile(key: string): Profile {
   try {
     const data = JSON.parse(localStorage.getItem(key) ?? '{}');
-    return typeof data.childName === 'string' ? { childName: data.childName, separate: data.separate === true } : blankProfile;
+    if (!data.childName || typeof data.childName !== 'string') return blankProfile;
+    return {
+      childName: data.childName, separate: data.separate === true,
+      others: Array.isArray(data.others) ? data.others.filter((n: unknown) => typeof n === 'string') : [],
+    };
   } catch {
     return blankProfile;
   }
@@ -16,7 +20,8 @@ export function loadProfile(key: string): Profile {
 
 export function saveProfile(key: string, value: Profile) {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    if (!value.childName) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(value));
     return true;
   } catch {
     return false;

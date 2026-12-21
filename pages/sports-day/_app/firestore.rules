@@ -49,7 +49,9 @@ service cloud.firestore {
           return authenticated() && resource.data.ownerId == request.auth.uid;
         }
         function canEdit() {
-          return mine() && accepting();
+          // 仅明确启用熟人接龙的班级允许跨浏览器改动，匿名标识仍不共享。
+          return accepting() && (mine() || (member() &&
+            get(/databases/$(database)/documents/days/$(code)).data.get('sharedEdits', false) == true));
         }
         allow read: if member() && mine();
         allow create: if accepting() &&

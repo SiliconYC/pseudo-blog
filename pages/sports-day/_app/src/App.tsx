@@ -6,7 +6,7 @@ import { useBoard } from './useBoard';
 import { usePageControls } from './viewport';
 import { EVENT_MAP, type RegistrationInput, type RegistrationRecord } from './data/events';
 import { rename, SignupError } from './data/signup';
-import { loadProfile, profileKey, saveProfile, type Profile } from './utils/localProfile';
+import { blankProfile, loadProfile, profileKey, saveProfile, type Profile } from './utils/localProfile';
 import { Events, Hero, type Filter, type PickEvent } from './components/Events';
 import { Mine, Summary } from './components/Records';
 import { SignupSheet, type Selection } from './components/SignupSheet';
@@ -46,10 +46,25 @@ export default function App({ route }: { route: Route }) {
   const [profile, setProfile] = useState<Profile>(() => loadProfile(key));
   const model = useBoard(route);
   const { records: rows, open, synced, board, loading } = model;
-  const records = rows.map(row => !row.mine && profile.childName && !profile.separate && row.childName === profile.childName
-    ? { ...row, recovered: true } : row);
+  // 匿名浏览器可能先后登记不同孩子。只关联当前姓名和本次明确代报的孩子。
+  const records = rows.map(row => {
+    const matches = Boolean(profile.childName) && row.childName === profile.childName;
+    const mine = row.mine && (matches || Boolean(profile.others?.includes(row.childName)));
+    return { ...row, mine, recovered: matches && !mine && !profile.separate };
+  });
   const mine = records.filter((r) => r.mine || r.recovered);
   const activeName = profile.childName;
+
+  useEffect(() => {
+    function changed(event: StorageEvent) {
+      if (event.key !== key && event.key !== null) return;
+      setSelection(undefined);
+      setToast(undefined);
+      setProfile(loadProfile(key));
+    }
+    window.addEventListener('storage', changed);
+    return () => window.removeEventListener('storage', changed);
+  }, [key]);
 
   useEffect(() => {
     document.title = '阳光田园亲子运动会 · ' + (tab === 'events' ? '报名接龙' : tab === 'mine' ? '我的报名' : '接龙汇总');
@@ -101,14 +116,16 @@ export default function App({ route }: { route: Route }) {
     const event = EVENT_MAP[input.eventId];
     if (record) {
       await ready().change([{ record, input }]);
+      if (input.childName !== profile.childName) {
+        store({ ...profile, others: [...new Set([...(profile.others ?? []), input.childName])] });
+      }
       setToast({ message: '已更新「' + event.name + '」' });
       return;
     }
     await ready().create(input);
-    let remembered = true;
-    if (!selection?.additional) {
-      remembered = store({ childName: input.childName, separate });
-    }
+    const remembered = selection?.additional
+      ? store({ ...profile, others: [...new Set([...(profile.others ?? []), input.childName])] })
+      : store({ ...profile, childName: input.childName, separate });
     const result = preview ? '已保存试填，未正式报名' : '报名成功';
     setToast({
       message: result + (remembered ? '' : '，姓名未保存在本机'),
@@ -157,8 +174,12 @@ export default function App({ route }: { route: Route }) {
         {tab === 'events' ? <>
           <Hero {...state} start={start} />
           <Events {...state} selected={filter} select={setFilter} onPick={pick} />
-        </> : tab === 'mine' ? <Mine records={records} editable={open && synced} synced={synced} preview={preview}
+        </> : tab === 'mine' ? <Mine key={profile.childName} records={records} editable={open && synced} synced={synced} preview={preview}
           profile={profile} onPick={pick} onRemove={remove} go={() => select('events')}
+          logout={() => {
+            const cleared = store(blankProfile);
+            setToast({ message: cleared ? '已退出姓名，报名已保留' : '已退出，浏览器未能清除本机姓名' });
+          }}
           saveProfile={(next, renamed) => {
             const saved = store(next);
             const message = saved ? '姓名已保存' : '本次可用，浏览器未允许保存姓名';
@@ -169,7 +190,7 @@ export default function App({ route }: { route: Route }) {
           }}
           clear={async (items) => {
             await ready().change(items.map((record) => ({ record })));
-            setToast({ message: '已清空本机 ' + items.length + ' 项报名' });
+            setToast({ message: '已取消 ' + items.length + ' 项报名' });
           }} /> : <Summary code={route.code} preview={preview} synced={synced} records={records} />}
       </SwitchView>
     </main>
@@ -180,9 +201,9 @@ export default function App({ route }: { route: Route }) {
           <h3>怎样参加？</h3>
           <p>点「选项目报名」或直接点列表里的项目。首次填写孩子姓名，以后只需点「确认报名」，看到「报名成功」就报好了。可以报多个项目。</p>
           <h3>怎样修改或取消？</h3>
-          <p>用原来的手机和浏览器打开同一链接，在「我的报名」里修改或取消。想给另一个孩子报同一项，也可以在那里选「为另一个孩子报名」。换设备或入口时，在「我的报名」登记原名即可查看已报项目。改名或取消请使用原入口和浏览器。</p>
+          <p>在「我的报名」里修改姓名或取消项目。退出姓名会保留报名，换人请先退出再登记。换设备时填原名即可找回并管理报名。</p>
           <h3>谁能看到报名信息？</h3>
-          <p>持有班级链接的人可以看到完整报名姓名，复制到微信群的接龙也包含姓名。报名数据存于香港，请勿转发到班级以外。</p>
+          <p>持有班级链接的人可以看到完整报名姓名，复制到微信群的接龙也包含姓名。报名数据存于香港，登记同名的人也能修改或取消相应报名，请勿外传。</p>
           <h3>一直连不上怎么办？</h3>
           <p>可以把孩子姓名和项目私发老师，等回复确认。试填或生成文字都不会占用名额。</p>
         </div>

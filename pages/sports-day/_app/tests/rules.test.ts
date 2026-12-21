@@ -152,3 +152,26 @@ test('former organizer credentials grant no special access', async () => {
   await assertFails(getDocs(collection(manager, base, 'entries')));
   await assertFails(updateDoc(doc(manager, 'settings/organizer'), { code: 'abc' }));
 });
+
+test('shared editing is opt-in, protects private IDs and stops at closing time', async () => {
+  await assertSucceeds(signup(alice));
+  const enable = async (open: boolean) => env.withSecurityRulesDisabled(async ctx => {
+    await updateDoc(doc(ctx.firestore() as unknown as Firestore, base), { sharedEdits: true, open });
+  });
+  await assertFails(updateDoc(doc(bob, base), { sharedEdits: true }));
+  await assertFails(remove(bob));
+  await enable(true);
+  await assertFails(getDoc(entry(bob)));
+  const old = (await getDoc(publicCard(bob))).data()!;
+  const updated = { ...old, childName: '李四', updatedAt: serverTimestamp() };
+  await assertFails(signup(bob, key, { ownerId: 'bob', childName: '李四' }, updated));
+  await assertFails(deleteDoc(entry(bob)));
+  const batch = writeBatch(bob);
+  batch.update(entry(bob), { childName: '李四', card: updated });
+  batch.set(publicCard(bob), updated);
+  await assertSucceeds(batch.commit());
+  await enable(false);
+  await assertFails(remove(bob));
+  await enable(true);
+  await assertSucceeds(remove(bob));
+});

@@ -19,7 +19,7 @@ async function seed(path: string, fields: Record<string, object>) {
 test.beforeEach(async ({ page }) => {
   const code = randomBytes(18).toString('hex');
   invite = './#join=' + code;
-  await seed('days/' + code, { open: { booleanValue: true } });
+  await seed('days/' + code, { sharedEdits: { booleanValue: true }, open: { booleanValue: true } });
   page.on('pageerror', (error) => { throw error; });
 });
 
@@ -93,7 +93,7 @@ test('two-seat progress is shared with both names and disappears at capacity', a
   }
 });
 
-test('concurrent last seat has one owner; class aliases cannot take over even with identical names', async ({ browser, page }) => {
+test('concurrent last seat has one owner; same name can manage the existing seat', async ({ browser, page }) => {
   const other = await browser.newPage({ baseURL: test.info().project.use.baseURL });
   try {
     await Promise.all([start(page), start(other)]);
@@ -121,7 +121,7 @@ test('concurrent last seat has one owner; class aliases cannot take over even wi
     await button(loser, '确认登记').click();
     await expect(loser.locator('.confirmed-name')).toContainText('已登记');
     await expect(loser.locator('.card-panel input')).toHaveCount(0);
-    await expect(loser.locator('.records button')).toHaveCount(0);
+    await expect(button(loser, '取消 爬爬乐 报名')).toBeVisible();
     for (const p of pages) {
       await nav(p, '接龙汇总').click();
       await expect(p.locator('.summary')).toContainText('1/1');
@@ -153,13 +153,13 @@ test('profile save, edit, undo, synchronized rename, parent-only and batch clear
   await expect(page.locator('.records')).not.toContainText('陈小禾');
   await expect(page.locator('.card-panel input')).toHaveCount(0);
   await button(page, '取消 爬爬乐 报名').click();
-  await button(page, '确认退出').click();
+  await button(page, '确认取消报名').click();
   await expect(page.locator('.records li')).toHaveCount(3);
   await button(page, '撤销').click();
   await expect(page.locator('.records li')).toHaveCount(4);
   await expect(page.locator('.records')).toContainText('陈小米');
-  await button(page, '清空本机 4 项报名').click();
-  await button(page, '确认清空').click();
+  await button(page, '取消全部 4 项报名').click();
+  await button(page, '确认全部取消').click();
   await expect(page.locator('.records li')).toHaveCount(0);
   await nav(page, '项目报名').click();
   await expect(page.locator('.hero-stats b').first()).toHaveText('0');
@@ -174,8 +174,8 @@ test('a family can clear nine registrations across transaction boundaries and re
   await button(dialog(page), '确认报名').click();
   await expect(dialog(page)).toHaveCount(0);
   await nav(page, '我的报名').click();
-  await button(page, '清空本机 9 项报名').click();
-  await button(page, '确认清空').click();
+  await button(page, '取消全部 9 项报名').click();
+  await button(page, '确认全部取消').click();
   await expect(page.locator('.records li')).toHaveCount(0);
   await page.reload();
   await expect(page.locator('.hero-stats b').first()).toHaveText('0');
@@ -200,7 +200,7 @@ test('a fresh browser can export all rows, recover by name and avoid duplicate s
     await dialog(other).getByLabel('孩子姓名').fill('陈小云');
     await button(other, '找回已有报名').click();
     await expect(other.locator('.records li')).toHaveCount(2);
-    await expect(other.locator('.records button')).toHaveCount(0);
+    await expect(button(other, '取消 扛甘蔗 报名')).toBeVisible();
     await other.reload();
     await expect(button(other, '扛甘蔗 · 已报名')).toBeDisabled();
     await expect(button(other, '五谷丰收 · 已报名')).toBeDisabled();
@@ -354,5 +354,67 @@ test('subdirectory assets, responsive widths, modal focus, keyboard, reduced mot
   if (test.info().project.name === 'chromium') {
     const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
     expect(result.violations.map((v) => v.id)).toEqual([]);
+  }
+});
+
+test('logout preserves seats and clears personal state even for the original browser', async ({ page }) => {
+  await start(page);
+  await signup(page, '剥玉米', '张三');
+  await nav(page, '我的报名').click();
+  await button(page, '退出当前姓名').click();
+  await button(page, '暂不退出').click();
+  await expect(page.locator('.confirmed-name')).toContainText('张三');
+  await button(page, '退出当前姓名').click();
+  await button(page, '确认退出').click();
+  await expect(page.getByLabel('孩子姓名')).toHaveValue('');
+  await expect(page.locator('.records li')).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('.roster')).toContainText('张三');
+  await expect(page.locator('.my-name')).toHaveCount(0);
+  await expect(button(page, '剥玉米 · 报名')).toBeEnabled();
+  await signup(page, '剥玉米', '李四');
+  await nav(page, '我的报名').click();
+  await expect(page.locator('.records li')).toHaveCount(1);
+  await expect(page.locator('.records')).not.toContainText('张三');
+  await button(page, '退出当前姓名').click();
+  await button(page, '确认退出').click();
+  await page.getByLabel('孩子姓名').fill('张三');
+  await button(page, '确认登记').click();
+  await expect(page.locator('.records li')).toHaveCount(1);
+  await expect(page.locator('.records')).toContainText('张三');
+});
+
+test('matching names can rename and cancel across browsers while other names remain untouched', async ({ page, browser }) => {
+  const other = await browser.newPage({ baseURL: test.info().project.use.baseURL });
+  try {
+    await start(page);
+    await signup(page, '扛甘蔗', '林晓明');
+    await signup(page, '剥玉米', '林晓明');
+    await start(other);
+    await button(other, '找回报名').click();
+    await other.getByLabel('孩子姓名').fill('林晓明');
+    await button(other, '确认登记').click();
+    await expect(other.locator('.records li')).toHaveCount(2);
+    await button(other, '修改姓名').click();
+    await other.getByLabel('孩子姓名').fill('小林');
+    await button(other, '保存修改').click();
+    await expect(page.locator('.roster').filter({hasText:'小林'})).toHaveCount(2);
+    await expect(page.locator('.my-name')).toHaveCount(0);
+    await button(other, '取消 扛甘蔗 报名').click();
+    await button(other, '确认取消报名').click();
+    await expect(page.locator('.hero-stats b').first()).toHaveText('1');
+    await button(other, '撤销').click();
+    await expect(page.locator('.hero-stats b').first()).toHaveText('2');
+    await button(other, '取消全部 2 项报名').click();
+    await button(other, '确认全部取消').click();
+    await expect(other.locator('.records li')).toHaveCount(0);
+    // WebKit 在本机模拟器上偶尔断开后台标签的监听。先等实时结果或明确的断线提示。
+    const total = page.locator('.hero-stats b').first();
+    const reconnect = button(page, '重试');
+    await expect(total.filter({ hasText: /^0$/ }).or(reconnect).first()).toBeVisible();
+    if (await reconnect.isVisible()) await reconnect.click();
+    await expect(total).toHaveText('0');
+  } finally {
+    await other.close();
   }
 });

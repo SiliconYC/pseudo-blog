@@ -179,7 +179,7 @@ export function SignupSheet({ event: preset, record, additional, records, synced
           <button type="button" className="subtle" onClick={() => setSeparate(true)}>只是同名，单独报名</button>
         </div> : duplicate && !fixed && !separate && <p role="status" className="warning">接龙中已有同名记录，请核对。重名仍可继续报名。</p>}
         {!preview && <p className="privacy"><UsersRound />
-          <span>姓名将显示在班级名单和微信群接龙中。数据存于香港。</span>
+          <span>班级内可见姓名，登记同名可修改或取消报名。数据存于香港。</span>
         </p>}
         <ErrorMessage message={error} />
         <Expand show={busy && slow}>

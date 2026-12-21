@@ -67,16 +67,19 @@ export function firebaseBoard(db: Firestore, uid: string, code: string): Board {
 
   async function apply(changes: Change[]) {
     await runTransaction(db, async (tx) => {
-      const snapshots = await Promise.all(changes.map(({ record }) => tx.get(doc(entries, record.id))));
+      const snapshots = await Promise.all(changes.map(({ record }) => tx.get(doc(roster, record.id))));
       changes.forEach(({ record, input }, i) => {
         const data = snapshots[i].data();
-        if (!data || version(data.card.updatedAt) !== record.version) throw new SignupError(STALE);
-        const personal = snapshots[i].ref;
-        const shared = doc(roster, record.id);
+        if (!data || data.childName !== record.childName || version(data.updatedAt) !== record.version) {
+          throw new SignupError(STALE);
+        }
+        const shared = snapshots[i].ref;
+        const personal = doc(entries, record.id);
         if (input) {
           const clean = normalize(input);
-          const card = cardFor(clean, data.card.createdAt);
-          tx.set(personal, { ownerId: data.ownerId, childName: clean.childName, card });
+          const card = cardFor(clean, data.createdAt);
+          // 只读共享接龙的姓名和版本，不读取或改写其他浏览器的匿名标识。
+          tx.update(personal, { childName: clean.childName, card });
           tx.set(shared, card);
         } else {
           tx.delete(personal);

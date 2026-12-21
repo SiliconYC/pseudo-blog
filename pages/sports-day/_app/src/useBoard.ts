@@ -46,5 +46,11 @@ export function useBoard(route: Route) {
     };
   }, [route, attempt]);
 
-  return { ...model, retry };
+  // 实时监听断流时，同一 Firestore 实例会沿用断开的通道和缓存。
+  // 仅手动重试时重新建立页面连接，网络恢复事件仍在原页重连，保留输入。
+  function manualRetry() {
+    if (model.board && !model.synced && route.mode === 'class') window.location.reload();
+    else retry();
+  }
+  return { ...model, retry: manualRetry };
 }
