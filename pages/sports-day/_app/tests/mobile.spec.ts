@@ -84,30 +84,87 @@ test('empty or whitespace-only names prompt next to the focused field and never 
   await expect(page.locator('.my-name')).toHaveText('小米');
 });
 
-test('the picker reopens my saved entry even when full and never leaks edits into a new signup', async ({ page }) => {
-  await page.getByRole('button', { name: /爬爬乐.*报名$/ }).tap();
-  const field = page.getByLabel('宝贝小名');
-  await field.fill('小米');
+test('signed rows and picker options are disabled while editing remains in my records', async ({ page }) => {
+  const row = page.locator('.signup').filter({ hasText: '爬爬乐' });
+  await row.tap();
+  await page.getByLabel('宝贝小名').fill('小米');
   await page.getByLabel(/备注/).fill('仅此一项');
   await button(page, '确认报名').tap();
+  await expect(page.locator('dialog')).toHaveCount(0);
+  await expect(row).toContainText('已报名');
+  await expect(row).toBeDisabled();
+  await row.evaluate((node: HTMLButtonElement) => node.click());
   await expect(page.locator('dialog')).toHaveCount(0);
   await button(page, '选项目报名').tap();
   const picker = page.locator('dialog .picker-item');
   const enrolled = picker.filter({ hasText: '爬爬乐' });
   await expect(enrolled).toContainText('已报名');
-  await enrolled.tap();
-  await expect(page.getByLabel(/备注/)).toHaveValue('仅此一项');
-  await button(page, '重选项目').tap();
+  await expect(enrolled).toBeDisabled();
   await picker.filter({ hasText: '剥玉米' }).tap();
   await expect(page.getByLabel(/备注/)).toHaveValue('');
-  await field.fill('小花');
-  await button(page, '重选项目').tap();
-  await enrolled.tap();
-  await expect(field).toHaveValue('小米');
-  await field.fill('小米粒');
+  await button(page, '关闭弹窗').tap();
+  await expect(page.locator('dialog')).toHaveCount(0);
+  await page.locator('nav button').nth(1).tap();
+  await button(page, '修改 爬爬乐 报名').tap();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByLabel(/备注/)).toHaveValue('仅此一项');
+  await sheet.getByLabel('宝贝小名').fill('小米粒');
   await button(page, '保存修改').tap();
-  await expect(page.locator('.my-name')).toHaveText('小米粒');
-  await expect(page.locator('.hero-stats b').first()).toHaveText('1');
+  await expect(page.locator('dialog')).toHaveCount(0);
+  await expect(page.locator('.records li')).toHaveCount(1);
+  await expect(page.locator('.records li')).toContainText('小米粒');
+});
+
+test('partial capacity still disables repeat signup, family seats need a different nickname', async ({ page }) => {
+  await button(page, '选项目报名').tap();
+  await page.locator('.picker-item').filter({ hasText: '剥玉米' }).tap();
+  await page.getByLabel('宝贝小名').fill('秋秋');
+  await button(page, '确认报名').tap();
+  await expect(page.locator('dialog')).toHaveCount(0);
+  await expect(page.locator('.signup').filter({ hasText: '剥玉米' })).toBeDisabled();
+  await button(page, '选项目报名').tap();
+  await expect(page.locator('.picker-item').filter({ hasText: '剥玉米' })).toBeDisabled();
+  await button(page, '关闭弹窗').tap();
+  await expect(page.locator('dialog')).toHaveCount(0);
+  await page.locator('nav button').nth(1).tap();
+  await button(page, '为其他家人报名').tap();
+  await page.locator('.other-family .soft').tap();
+  const field = page.getByRole('dialog').getByLabel('宝贝小名');
+  await expect(field).toHaveValue('');
+  await field.fill('秋秋');
+  await expect(button(page, '已报名')).toBeDisabled();
+  await field.fill('麦麦');
+  await button(page, '确认报名').tap();
+  await expect(page.locator('dialog')).toHaveCount(0);
+  await expect(page.locator('.records li')).toHaveCount(2);
+  await expect(page.locator('.card-panel input')).toHaveValue('秋秋');
+});
+
+test('all ten illustrations are distinct and category height interpolates in both directions', async ({ page }) => {
+  const icons = page.locator('.signup .event-icon');
+  await expect(icons).toHaveCount(10);
+  expect(await icons.evaluateAll((items) => new Set(items.map((el) => getComputedStyle(el).backgroundPosition)).size)).toBe(10);
+  await page.evaluate(async () => {
+    const img = new Image();
+    img.src = './media/games.webp';
+    await img.decode();
+  });
+  for (const label of ['幼儿拔河', '接力赛']) {
+    const heights = await page.evaluate(async (name) => {
+      const host = document.querySelector<HTMLElement>('.catalog > .view-host')!;
+      const frames = [host.offsetHeight];
+      [...document.querySelectorAll<HTMLButtonElement>('.filter button')].find((b) => b.textContent === name)!.click();
+      const start = performance.now();
+      do {
+        await new Promise(requestAnimationFrame);
+        frames.push(host.offsetHeight);
+      } while (performance.now() - start < 620);
+      return frames;
+    }, label);
+    const first = heights[0], last = heights[heights.length - 1];
+    expect(label === '接力赛' ? last - first : first - last).toBeGreaterThan(200);
+    expect(heights.filter((height) => height > Math.min(first,last) && height < Math.max(first,last)).length).toBeGreaterThan(2);
+  }
 });
 
 test('keyboard with visual-only resize and pan keeps the active field and submit in view', async ({ page }) => {

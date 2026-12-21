@@ -89,8 +89,8 @@ export default function App({ route }: { route: Route }) {
     setSelection({});
     setToast(undefined);
   }
-  const pick: PickEvent = (event, record) => {
-    setSelection({ event, record });
+  const pick: PickEvent = (event, record, additional) => {
+    setSelection({ event, record, additional });
     setToast(undefined);
   };
   function store(next: Profile) {
@@ -106,7 +106,7 @@ export default function App({ route }: { route: Route }) {
     }
     await ready().create(input);
     let remembered = true;
-    if (!admin) {
+    if (!admin && !selection?.additional) {
       const next = { ...profile };
       if (input.participantRole === 'teacher') {
         next.identityMode = 'teacher';
@@ -194,7 +194,7 @@ export default function App({ route }: { route: Route }) {
           <h3>怎样参加？</h3>
           <p>点「选项目报名」或直接点列表里的项目。填写小名后点「确认报名」，看到「报名成功」就报好了。可以报多个项目。</p>
           <h3>怎样修改或取消？</h3>
-          <p>用原来的手机和浏览器打开同一链接，在「我的报名」里操作。换设备后可按称呼查找，再联系老师修改。</p>
+          <p>用原来的手机和浏览器打开同一链接，在「我的报名」里修改或取消。想给其他家人报同一项，也可以在那里选「为其他家人报名」。换设备后可按称呼查找，再联系老师修改。</p>
           <h3>谁能看到报名信息？</h3>
           <p>班级链接里会展示接龙称呼，备注仅本人和管理员可见。请由监护人填写小名，不留电话或住址。报名表存于香港。</p>
           <h3>一直连不上怎么办？</h3>

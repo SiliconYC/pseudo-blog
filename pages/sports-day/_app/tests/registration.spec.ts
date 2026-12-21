@@ -77,7 +77,8 @@ test('public practice never touches a real class; family card survives reload', 
   await button(dialog(page), '关闭弹窗').click();
   await expect(dialog(page)).toHaveCount(0);
   await nav(page, '接龙汇总').click();
-  await expect(page.locator('pre')).toContainText('非正式名单');
+  await expect(page.locator('.summary')).toContainText('非正式名单');
+  await expect(page.locator('.summary-group .event-icon')).toHaveCount(10);
   await start(page);
   await expect(page.locator('.hero-stats b').first()).toHaveText('0');
   await expect(page.locator('.profile-button')).toHaveText('报名须知');
@@ -114,8 +115,8 @@ test('concurrent last seat has one owner; class aliases cannot take over or read
     await expect(loser.locator('.records button')).toHaveCount(0);
     await expect(loser.locator('body')).not.toContainText('私人信息');
     await nav(winner, '接龙汇总').click();
-    await expect(winner.locator('pre')).toContainText(alias);
-    await expect(winner.locator('pre')).not.toContainText('私人信息');
+    await expect(winner.locator('.summary')).toContainText(alias);
+    await expect(winner.locator('.summary')).not.toContainText('私人信息');
   } finally {
     await other.close();
   }

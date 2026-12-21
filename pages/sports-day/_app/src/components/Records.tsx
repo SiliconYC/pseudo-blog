@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, ClipboardList, Pencil, Search, Send, ShieldCheck, Trash2, UserRound } from 'lucide-react';
+import { Check, ChevronDown, ClipboardList, Pencil, Search, Send, ShieldCheck, Trash2, UserRound } from 'lucide-react';
 import { explain } from '../board';
-import { EVENT_MAP, ROLE_LABELS, type RegistrationRecord } from '../data/events';
-import { cleanText, formatWeChatSummary, match } from '../data/signup';
+import { EVENT_CATEGORIES, EVENT_MAP, ROLE_LABELS, type RegistrationRecord } from '../data/events';
+import { cleanText, eventSummary, formatWeChatSummary, match } from '../data/signup';
 import { blankProfile, type Profile } from '../utils/localProfile';
 import type { PickEvent } from './Events';
-import { Choice, Companions, CopyButton, ErrorMessage, Expand, SheetButton, Spinner, SwitchView } from './Shared';
+import { Choice, Companions, CopyButton, ErrorMessage, EventIcon, Expand, SheetButton, Spinner, SwitchView } from './Shared';
 
 interface RecordsProps {
   records: RegistrationRecord[];
@@ -42,7 +42,7 @@ export function Records({ records, onPick, editable, admin, onRemove }: RecordsP
             animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
             <div className="record">
               <div>
-                <h3>{event.name}</h3>
+                <h3><EventIcon id={event.id} />{event.name}</h3>
                 <p>{record.participantName}{(admin || event.allowRoleChoice) && ' · ' + ROLE_LABELS[record.participantRole]}</p>
                 {admin && record.childName !== record.participantName && <p>登记称呼 · {record.childName}</p>}
                 {record.note && <p className="remark">备注 · {record.note}</p>}
@@ -83,11 +83,14 @@ export function Mine({ records, editable, onPick, onRemove, profile, saveProfile
   synced: boolean;
 }) {
   const [draft, setDraft] = useState(profile);
+  const [addFamily, setAddFamily] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [confirm, setConfirm] = useState(false);
   const [term, setTerm] = useState('');
   const mine = records.filter((r) => r.mine);
+  const more = [...new Set(mine.map((row) => row.eventId))].filter((id) =>
+    records.filter((r) => r.eventId === id).length < (EVENT_MAP[id].maxSlots ?? Infinity));
   const matches = term.trim() ? records.filter((r) => match(r, term)) : [];
   const childName = cleanText(draft.childName);
   const next = { ...draft, childName, teacherName: cleanText(draft.teacherName) };
@@ -144,6 +147,14 @@ export function Mine({ records, editable, onPick, onRemove, profile, saveProfile
         </div>
         {!synced ? <p className="desc">还未获取最新记录，请联网后刷新核实。</p> : mine.length ? <>
           <Records records={mine} editable={editable} onPick={onPick} onRemove={onRemove} />
+          {editable && more.length > 0 && <div className="other-family">
+            <button className="subtle" aria-expanded={addFamily} onClick={() => setAddFamily(!addFamily)}>
+              为其他家人报名<ChevronDown className={addFamily ? 'up' : ''} />
+            </button>
+            <Expand show={addFamily}>{more.map((id) => <SheetButton className="soft" key={id}
+              onClick={() => onPick(EVENT_MAP[id], undefined, true)}><EventIcon id={id} />{EVENT_MAP[id].name}</SheetButton>)}
+            </Expand>
+          </div>}
           <Expand show={editable && mine.length >= 2}>
             {confirm ? <div className="confirm"><p>确定退出全部 {mine.length} 项报名并释放名额吗？</p>
               <div className="actions">
@@ -181,8 +192,18 @@ export function Summary({ records, preview, synced }: { records: RegistrationRec
       {synced && <div><CopyButton label="复制接龙名单" text={summary} /></div>}
     </div>
     {synced ? <>
-      <p className="desc">按项目整理，可复制到班级群。接龙只包含展示称呼和队伍，已隐藏备注。</p>
-      <pre>{summary}</pre>
+      <p className="desc">{preview ? '仅为本机试填，非正式名单。' : '只展示称呼和队伍，复制到群里也不含备注。'}</p>
+      {EVENT_CATEGORIES.map((group) => <section className="summary-group" key={group.id}>
+        <h3 style={{ backgroundColor: group.softTintBg }}>{group.title}</h3>
+        <ul>{group.events.map((event) => {
+          const { names, count } = eventSummary(records, event);
+          return <li key={event.id}>
+            <EventIcon id={event.id} />
+            <div><strong>{event.name}</strong>{names && <p>{names}</p>}</div>
+            <small>{count}</small>
+          </li>;
+        })}</ul>
+      </section>)}
     </> : <p className="desc">重新连接后才能获取最新接龙。</p>}
     <a className="admin-link" href={adminHref}><ShieldCheck />管理员入口</a>
   </section>;

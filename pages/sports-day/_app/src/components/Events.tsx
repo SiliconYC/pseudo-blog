@@ -1,14 +1,14 @@
 import { useId, useState, type CSSProperties } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ArrowRight, Check, ChevronDown, ChevronRight, Flag, Pencil, Plus } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, Flag, Plus } from 'lucide-react';
 import {
   EVENT_CATEGORIES, EVENT_MAP, HERO_IMAGE_PATH, TOTAL_CAPPED_SLOTS, ROLE_LABELS,
   type SportsEvent, type CategoryId, type EventCategory, type RegistrationRecord,
 } from '../data/events';
-import { Count, Expand, SheetButton, SwitchView } from './Shared';
+import { Count, EventIcon, Expand, SheetButton, SwitchView } from './Shared';
 import { groupByEvent } from '../data/signup';
 
-export type PickEvent = (event: SportsEvent, record?: RegistrationRecord) => void;
+export type PickEvent = (event: SportsEvent, record?: RegistrationRecord, additional?: boolean) => void;
 export interface EventsProps {
   records: RegistrationRecord[];
   preview: boolean;
@@ -46,32 +46,26 @@ function EventRow({ event, records, open, synced, preview, loading, onPick, inde
   const capped = event.maxSlots !== null;
   const full = synced && event.maxSlots !== null && list.length >= event.maxSlots;
   const closed = synced && !open;
-  const edit = !!(mine && synced && !closed);
-  const disabled = closed || (full && !mine);
-  const label = closed ? '已截止' : edit ? '已报名' : full ? '已满' : !synced && !loading ? '填信息' : preview ? '试报名' : '报名';
+  const disabled = closed || full || !!mine;
+  const label = mine ? (preview ? '已试填' : '已报名') : closed ? '已截止' : full ? '已满' : !synced && !loading ? '填信息' : preview ? '试报名' : '报名';
   const unit = event.isFamilyEvent ? '组' : '人';
   const shown = expanded ? list : list.slice(0, 3);
-  const detail = event.categoryId === 'relay' ? event.subtitle.split(' · ')[1] :
-    event.allowRoleChoice ? '家长队或教师队' : event.isFamilyEvent ? event.subtitle : '';
-  return <div className={'event-row' + (edit ? ' enrolled' : '')}>
-    <SheetButton className={'signup' + (edit ? ' joined' : '')} type="button" disabled={disabled}
-      onClick={() => onPick(event, edit ? mine : undefined)}>
-      {event.categoryId === 'relay' && <span className="relay-number">{'0' + (index + 1)}</span>}
+  return <div className="event-row" style={{ '--order': index } as CSSProperties}>
+    <SheetButton className={'signup' + (mine ? ' joined' : '')} type="button" disabled={disabled}
+      onClick={() => onPick(event)}>
+      <EventIcon id={event.id} />
       <span className="row-info">
         <span className="row-title">{event.name}</span>
-        {detail && <span className="row-detail">{detail}</span>}
         <span className="row-quota">
           {event.categoryId === 'relay' && <span>第{['一', '二', '三', '四', '五'][index]}棒<i /></span>}
           {capped ? <>
-            {synced ? <><span>剩 <Count value={event.maxSlots! - list.length} /> {unit}</span>
-              <span className="cap-total"> / 共 {event.maxSlots} {unit}</span></> : '共 ' + event.maxSlots + ' ' + unit}
-          </> : <>不限名额{synced && <> · 已有 <Count value={list.length} /> 人参加</>}</>}
+            {synced && !full ? <span>剩 <Count value={event.maxSlots! - list.length} /> {unit}</span> : '共 ' + event.maxSlots + ' ' + unit}
+          </> : synced ? <span>已确认 <Count value={list.length} /> 人</span> : '不限名额'}
         </span>
       </span>
       <span className="join-action">
-        {edit && <Check />}
+        {mine ? <Check /> : !disabled && <Plus />}
         <span key={label}>{label}</span>
-        {!disabled && !edit && <ChevronRight />}
       </span>
     </SheetButton>
     <Expand show={list.length > 0}>
@@ -81,16 +75,13 @@ function EventRow({ event, records, open, synced, preview, loading, onPick, inde
             {shown.map((record) => <motion.li key={record.id} initial={{ opacity: 0, scale: 0.94 }}
               animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.94 }}>
               {event.allowRoleChoice && <small>{ROLE_LABELS[record.participantRole]} · </small>}
-              {record.mine && synced && open ? <SheetButton className="my-name" onClick={() => onPick(event, record)}
-                aria-label={'修改或取消 ' + record.participantName + ' 的报名'}>{record.participantName} <Pencil /></SheetButton> :
-                <span>{record.participantName}</span>}
+              <span className={record.mine ? 'my-name' : undefined}>{record.participantName}</span>
             </motion.li>)}
           </AnimatePresence>
         </ol>
         {list.length > 3 && <button className="subtle roster-toggle" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
           {expanded ? '收起名单' : '查看全部 ' + list.length + ' ' + unit}<ChevronDown className={expanded ? 'up' : ''} />
         </button>}
-        {edit && !full && <SheetButton className="extra" onClick={() => onPick(event)}><Plus />{event.isFamilyEvent ? '再报一组' : '再报一位'}</SheetButton>}
       </div>
     </Expand>
   </div>;
@@ -103,17 +94,9 @@ function Category({ category, ...props }: EventsProps & { category: EventCategor
   return <section className={'category ' + category.id} aria-labelledby={heading}
     style={{ '--accent': category.accentHex, '--tint': category.softTintBg } as CSSProperties}>
     <div className="category-heading">
-      <img src={category.imagePath} alt="" width="64" height="64" />
-      <div>
-        <h3 id={heading}>{category.title}</h3>
-        <p>{category.summaryText}</p>
-      </div>
+      <h3 id={heading}>{category.title}</h3>
       {cap > 0 && props.synced && <div className="capacity">
-        <span><Count value={filled} /> / {cap}</span>
-        <div className="progress" role="progressbar" aria-label={category.title + '报名进度'} aria-valuemin={0}
-          aria-valuemax={cap} aria-valuenow={filled}>
-          <i style={{ transform: 'scaleX(' + (filled / cap) + ')' }} />
-        </div>
+        <span>已报 <Count value={filled} /> / {cap}</span>
       </div>}
     </div>
     {category.events.map((event, index) => <EventRow key={event.id} event={event} index={index} {...props} />)}
@@ -132,9 +115,9 @@ export function Events({ selected, select, ...props }: EventsProps & { selected:
     <div className="event-heading">
       <h2><Flag fill="currentColor" />报名项目</h2>
       <div className="hero-stats">
-        <span>已报名 <b><Count value={props.synced ? props.records.length : '—'} /></b> 人次</span>
+        <span>已报 <b><Count value={props.synced ? props.records.length : '—'} /></b> 人次</span>
         <i />
-        <span>限额项目剩 <b><Count value={props.synced ? TOTAL_CAPPED_SLOTS - filled : '—'} /></b> 席</span>
+        <span>剩 <b><Count value={props.synced ? TOTAL_CAPPED_SLOTS - filled : '—'} /></b> 席</span>
       </div>
     </div>
     <div className="filter" role="group" aria-label="按类别筛选运动项目">

@@ -7,7 +7,7 @@ import type { ModelState } from '../useBoard';
 import type { PickEvent } from './Events';
 import { Records, SearchField } from './Records';
 import { Invite } from './Invite';
-import { CopyButton, Count, ErrorMessage, Expand, SheetButton, Spinner } from './Shared';
+import { CopyButton, Count, ErrorMessage, EventIcon, Expand, SheetButton, Spinner } from './Shared';
 
 export function Admin({ model, onPick }: { model: ModelState; onPick: PickEvent }) {
   const { synced, open, records, board, signIn, signingIn, loading, message, retry } = model;
@@ -86,7 +86,7 @@ export function Admin({ model, onPick }: { model: ModelState; onPick: PickEvent 
         {ALL_EVENTS.map((item) => {
           const group = groupByEvent(records, item);
           return <button key={item.id} aria-pressed={event === item.id} onClick={() => setEvent(event === item.id ? '' : item.id)}>
-            <span>{item.name}</span><b><Count value={group.length} /> {item.maxSlots ? '/ ' + item.maxSlots : '人'}</b>
+            <span><EventIcon id={item.id} />{item.name}</span><b><Count value={group.length} /> {item.maxSlots ? '/ ' + item.maxSlots : '人'}</b>
             {item.allowRoleChoice && <small>{(['teacher', 'parent'] as const).map((role) =>
               ROLE_LABELS[role] + ' ' + group.filter((r) => r.participantRole === role).length).join(' · ')}</small>}
           </button>;

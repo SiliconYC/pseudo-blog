@@ -62,20 +62,25 @@ export function match(record: RegistrationRecord, term: string) {
     .some((value) => value.toLocaleLowerCase().includes(term.trim().toLocaleLowerCase()));
 }
 
+export function eventSummary(records: RegistrationRecord[], event: SportsEvent) {
+  const list = groupByEvent(records, event);
+  const names = list.map((r) => {
+    const prefix = event.allowRoleChoice ? '【' + ROLE_LABELS[r.participantRole] + '】' : '';
+    return prefix + r.participantName;
+  });
+  const count = event.maxSlots === null
+    ? '已确认 ' + list.length + ' 人'
+    : list.length + '/' + event.maxSlots + ' ' + event.unit;
+  return { names: names.join('、'), count };
+}
+
 export function formatWeChatSummary(records: RegistrationRecord[]) {
   const lines = ['阳光田园亲子运动会 · 报名接龙'];
   for (const category of EVENT_CATEGORIES) {
     lines.push('', '🌱 ' + category.title);
     for (const event of category.events) {
-      const list = groupByEvent(records, event);
-      const names = list.map((r) => {
-        const prefix = event.allowRoleChoice ? '【' + ROLE_LABELS[r.participantRole] + '】' : '';
-        return prefix + r.participantName;
-      });
-      const count = event.maxSlots === null
-        ? '已确认 ' + list.length + ' 人'
-        : list.length + '/' + event.maxSlots + ' ' + event.unit;
-      lines.push(event.name + '  ' + count + '  ' + (names.join('、') || '（待报名）'));
+      const { names, count } = eventSummary(records, event);
+      lines.push(event.name + '  ' + count + '  ' + (names || '（待报名）'));
     }
   }
   return lines.join('\n');

@@ -6,9 +6,9 @@ import {
 } from '../data/events';
 import { cleanText, familyName, groupByEvent, normalize } from '../data/signup';
 import { companions, type Companion, type Profile } from '../utils/localProfile';
-import { Choice, Companions, CopyButton, ErrorMessage, Expand, Sheet, Spinner } from './Shared';
+import { Choice, Companions, CopyButton, ErrorMessage, EventIcon, Expand, Sheet, Spinner } from './Shared';
 
-export type Selection = { event?: SportsEvent; record?: RegistrationRecord };
+export type Selection = { event?: SportsEvent; record?: RegistrationRecord; additional?: boolean };
 type Props = Selection & {
   records: RegistrationRecord[];
   synced: boolean;
@@ -36,19 +36,16 @@ function initialFields(profile: Profile, record?: RegistrationRecord) {
 }
 type Fields = ReturnType<typeof initialFields>;
 
-export function SignupSheet({ event: preset, record: existing, records, synced, loading, open, preview, admin, profile, close, save, remove }: Props) {
+export function SignupSheet({ event: preset, record, additional, records, synced, loading, open, preview, admin, profile, close, save, remove }: Props) {
   const formId = useId();
   const nameField = useRef<HTMLInputElement>(null);
   const [event, setEvent] = useState(preset);
-  const [draft, setDraft] = useState(() => initialFields(profile, existing));
-  // 从选项列表返回时，原报名里的私人备注不能带到另一个项目。
-  const [editing, setEditing] = useState<{ record: RegistrationRecord; fields: Fields }>();
-  const record = editing?.record ?? existing;
-  const { child, companion, team, titles, note } = editing?.fields ?? draft;
+  const [draft, setDraft] = useState(() => initialFields(additional ?
+    { ...profile, childName: '', teacherName: '' } : profile, record));
+  const { child, companion, team, titles, note } = draft;
   const [missing, setMissing] = useState(false);
   function update(next: Partial<Fields>) {
-    if (editing) setEditing({ ...editing, fields: { ...editing.fields, ...next } });
-    else setDraft((last) => ({ ...last, ...next }));
+    setDraft((last) => ({ ...last, ...next }));
     if ('child' in next || next.titles || next.team) setMissing(false);
   }
   const [busy, setBusy] = useState(false);
@@ -70,20 +67,18 @@ export function SignupSheet({ event: preset, record: existing, records, synced, 
       caption={open || loading || !synced ? '点选项目，下一步填写称呼' : '本次报名已截止'}>
       <div className="picker">
         {EVENT_CATEGORIES.map((group) => <section key={group.id} className={'pick-group ' + group.id}>
-          <h3><img alt="" src={group.imagePath} width="36" height="36" />{group.title}</h3>
+          <h3>{group.title}</h3>
           <div className="pick-grid">
             {group.events.map((item) => {
               const enrolled = groupByEvent(records, item);
               const left = item.maxSlots === null ? null : item.maxSlots - enrolled.length;
-              const mine = synced && open && enrolled.find((row) => row.mine);
-              const disabled = synced && (!open || (left === 0 && !mine));
+              const mine = enrolled.some((row) => row.mine);
+              const disabled = mine || (synced && (!open || left === 0));
               const availability = synced && !open ? '已截止' : !synced ? (loading ? '同步中' : '填信息') :
-                mine ? '已报名' : left === 0 ? '已满' : left === null ? '不限' : '余 ' + left;
+                mine ? (preview ? '已试填' : '已报名') : left === 0 ? '已满' : left === null ? '不限' : '余 ' + left;
               return <button type="button" key={item.id} className={'picker-item' + (mine ? ' enrolled' : '')} disabled={disabled}
-                onClick={() => {
-                  if (mine) setEditing({ record: mine, fields: initialFields(profile, mine) });
-                  setEvent(item);
-                }}>
+                onClick={() => setEvent(item)}>
+                <EventIcon id={item.id} />
                 <span>{item.name}</span>
                 <small>{availability}</small>
                 {!disabled && <ChevronRight />}
@@ -109,8 +104,12 @@ export function SignupSheet({ event: preset, record: existing, records, synced, 
   };
   const duplicate = participant && list.find((other) => other.id !== record?.id &&
     (other.participantName === participant || (event.isFamilyEvent && other.participantName.startsWith(name + '一家'))));
-  const title = (record ? '修改报名' : admin ? '补录报名' : preview ? '试填' : '报名') + ' · ' + event.name;
+  // 网络较慢时，家长可能在本机历史报名同步之前就打开了表单。
+  const already = !record && !admin && list.some((row) => row.mine && (!additional ||
+    row.participantName === participant || (event.isFamilyEvent && row.childName === name)));
+  const title = (record ? '修改报名' : admin ? '补录报名' : preview ? '试填' : additional ? '家人报名' : '报名') + ' · ' + event.name;
   const caption = loading ? '正在核实名额，可以先填写' :
+    already ? additional ? '这个称呼已经报过了，请填写另一位家人的称呼' : '这项已报好，可在「我的报名」中修改' :
     !synced ? '暂时无法连接，可将信息私发老师确认' :
     preview ? '仅供试填，不会进入班级名单' :
     closed ? '报名已截止，请联系老师' :
@@ -122,7 +121,6 @@ export function SignupSheet({ event: preset, record: existing, records, synced, 
   function back() {
     setError(undefined);
     setMissing(false);
-    setEditing(undefined);
     setManual(false);
     setConfirm(false);
     setEvent(undefined);
@@ -132,7 +130,7 @@ export function SignupSheet({ event: preset, record: existing, records, synced, 
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!event || busy || closed || full || confirm || loading) return;
+    if (!event || busy || closed || full || already || confirm || loading) return;
     setError(undefined);
     if (!participant) {
       setMissing(true);
@@ -181,10 +179,10 @@ export function SignupSheet({ event: preset, record: existing, records, synced, 
     </div> : manual && !synced && !loading && participant ?
       <CopyButton text={manualText} label="复制报名信息" className="primary wide" /> :
       <button className="primary wide" form={formId} type="submit"
-        disabled={busy || closed || loading || full || (Boolean(record) && !synced)}>
+        disabled={busy || closed || loading || full || already || (Boolean(record) && !synced)}>
         {busy ? <><Spinner />正在保存…</> :
           loading ? <><Spinner />正在核实名额…</> :
-          closed ? '报名已截止' : full ? '已报满' : !synced ? '生成报名信息' : record ? '保存修改' :
+          closed ? '报名已截止' : already ? '已报名' : full ? '已报满' : !synced ? '生成报名信息' : record ? '保存修改' :
           preview ? '保存试填' : admin ? '确认补录' : <><Check />确认报名</>}
       </button>
     }>

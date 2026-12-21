@@ -4,6 +4,18 @@ import { ArrowLeft, Check, Copy, LoaderCircle, X } from 'lucide-react';
 import { useSheetViewport } from '../viewport';
 import { copyText } from '../data/signup';
 import { companions, type Companion } from '../utils/localProfile';
+import type { EventId } from '../data/events';
+
+// 两行五列的绘本图集。栏目排序改变时仍按项目编号取图。
+const stickers: Record<EventId, number> = {
+  relay_crawl: 0, relay_seed: 1, relay_harvest: 2, relay_cart: 3, relay_sugarcane: 4,
+  kids_tug: 5, family_pole: 6, family_corn: 7, pk_snake: 8, pk_tug: 9,
+};
+export function EventIcon({ id }: { id: EventId }) {
+  const cell = stickers[id];
+  return <span className="event-icon" aria-hidden="true"
+    style={{ backgroundPosition: (cell % 5) * 25 + '% ' + (cell < 5 ? '0%' : '100%') }} />;
+}
 
 function View({ children }: { children: ReactNode }) {
   const present = useIsPresent();
@@ -20,6 +32,37 @@ export function SwitchView({ id, children, restore }: {
 }) {
   const reduce = useReducedMotion();
   const host = useRef<HTMLDivElement>(null);
+  const last = useRef<{ id: string; height: number; animation?: Animation; card?: Animation } | null>(null);
+  useLayoutEffect(() => {
+    const el = host.current!;
+    const previous = last.current;
+    const from = previous?.animation?.playState === 'running' ? el.offsetHeight : previous?.height;
+    previous?.animation?.cancel();
+    previous?.card?.cancel();
+    const height = el.offsetHeight;
+    const state: NonNullable<typeof last.current> = { id, height };
+    last.current = state;
+    // 只改变容器高度。连续切换从动画当前帧继续，文字和图标始终保持原比例。
+    const catalog = el.parentElement?.classList.contains('catalog');
+    const restoringScroll = !catalog && restore && restore.to > 0;
+    if (!reduce && !restoringScroll && el.animate && from && Math.abs(from - height) > 1 && previous?.id !== id) {
+      const timing = { duration: 435, easing: 'cubic-bezier(.24,.78,.25,1)' };
+      state.animation = el.animate([
+        { height: from + 'px', overflow: 'clip' }, { height: height + 'px', overflow: 'clip' },
+      ], timing);
+      // 短列表也有可见的下边缘，收起时最多留一行的余量，防止撑出大片空白。
+      const card = el.querySelector<HTMLElement>(':scope > .view:not([inert]) > .single-category > .category');
+      if (card && from > height) {
+        state.card = card.animate([{ height: Math.min(from, height + 86) + 'px' }, { height: height + 'px' }], timing);
+      }
+    }
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      if (state.animation?.playState !== 'running') state.height = el.offsetHeight;
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [id, reduce, restore]);
   useLayoutEffect(() => {
     if (!restore) return;
     // 新页在首帧前归位。旧页在原位置淡出，避免内容跟着浏览器滚动。
