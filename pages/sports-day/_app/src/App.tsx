@@ -111,7 +111,7 @@ export default function App({ route }: { route: Route }) {
     }
     const result = preview ? '已保存试填，未正式报名' : admin ? '已补录 · ' + event.name : '报名成功';
     setToast({
-      message: result + (remembered ? '' : '，名片未保存在本机'),
+      message: result + (remembered ? '' : '，姓名未保存在本机'),
       detail: admin ? undefined : input.childName + ' · ' + event.name,
     });
   }
@@ -164,7 +164,7 @@ export default function App({ route }: { route: Route }) {
             profile={profile} onPick={pick} onRemove={remove} go={() => select('events')}
             saveProfile={(next, renamed) => {
               const saved = store(next);
-              const message = saved ? next.childName ? '名片已保存在本机' : '已清除名片，不影响报名' : '浏览器未允许保存名片';
+              const message = saved ? '姓名已保存' : '本次可用，浏览器未允许保存姓名';
               setToast({ message: renamed ? '已同步修改 ' + renamed + ' 项报名，' + message : message });
             }}
             rename={async (items, next) => {
@@ -183,13 +183,13 @@ export default function App({ route }: { route: Route }) {
       {help && <Sheet key="help" title="报名须知" kind="info" locked={false} close={() => setHelp(false)}>
         <div className="help-content">
           <h3>怎样参加？</h3>
-          <p>点「选项目报名」或直接点列表里的项目。请家长填写孩子全名后点「确认报名」，看到「报名成功」就报好了。可以报多个项目。</p>
+          <p>点「选项目报名」或直接点列表里的项目。首次填写孩子姓名，以后只需点「确认报名」，看到「报名成功」就报好了。可以报多个项目。</p>
           <h3>怎样修改或取消？</h3>
           <p>用原来的手机和浏览器打开同一链接，在「我的报名」里修改或取消。想给另一个孩子报同一项，也可以在那里选「为另一个孩子报名」。换设备后请联系老师核对。</p>
           <h3>谁能看到报名信息？</h3>
-          <p>班级汇总只显示人数。孩子全名仅报名本人和管理员可见，存于香港。</p>
+          <p>持有班级链接的人可以看到完整报名姓名，复制到微信群的接龙也包含姓名。报名数据存于香港，请勿转发到班级以外。</p>
           <h3>一直连不上怎么办？</h3>
-          <p>可以把孩子全名和项目私发老师，等回复确认。试填或生成文字都不会占用名额。</p>
+          <p>可以把孩子姓名和项目私发老师，等回复确认。试填或生成文字都不会占用名额。</p>
         </div>
       </Sheet>}
       {selection && <SignupSheet {...selection} {...state} admin={admin} profile={profile}

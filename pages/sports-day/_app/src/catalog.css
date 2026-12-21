@@ -174,7 +174,10 @@ nav button b { font-size: 11px; font-weight: 700; line-height: 19px; min-width: 
 .join-action svg { height: 17px; width: 17px; stroke-width: 2.6; }
 .signup:disabled .join-action { background: #f4f3ed; color: #69695f; }
 .signup.joined .join-action { background: #e8f6e6; color: #12633e; }
-.my-name { font-size: 13px; overflow-wrap: anywhere; color: var(--leaf); font-weight: 650; }
+.roster { margin: 0 16px 12px; padding: 8px 12px; background: var(--tint); border-radius: 10px; font-size: 14px; line-height: 1.65; color: #495e50; overflow-wrap: anywhere; }
+.roster::before { content: '已报'; margin-right: 10px; font-weight: 650; }
+.roster > span { animation: rise .32s var(--ease) both; }
+.my-name { color: var(--leaf); font-weight: 650; }
 @keyframes take-place {
   from { opacity: .14; transform: translateY(-9px); }
   to { opacity: 1; transform: translateY(0); }

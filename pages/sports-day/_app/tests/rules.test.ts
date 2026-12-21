@@ -48,7 +48,7 @@ const card = (event?: SportsEvent) => ({
 });
 
 function signup(db: Firestore, id = key, options: Record<string, unknown> = {}, shared: Record<string, unknown> = {}, event?: SportsEvent) {
-  const data = { ...card(event), ...shared };
+  const data = { ...card(event), childName: options.childName ?? '王小星', ...shared };
   const batch = writeBatch(db);
   batch.set(entry(db, id), { ownerId: 'alice', childName: '王小星', card: data, ...options });
   batch.set(publicCard(db, id), data);
@@ -86,6 +86,10 @@ test('owners can see their details, the class can only read public cards', async
 });
 
 test('every event permits the exact prescribed slots, including the last one', async () => {
+  for (const childName of ['乐乐', '小明', '张明妈妈', '王老师', '林', 'A-1']) {
+    await assertSucceeds(signup(alice, key, { childName }));
+    await assertSucceeds(remove(alice));
+  }
   await assertSucceeds(signup(alice, key, { childName: '张明' }));
   await assertSucceeds(remove(alice));
   await assertSucceeds(signup(alice, key, { childName: 'Ada Lee' }));
@@ -102,11 +106,11 @@ test('every event permits the exact prescribed slots, including the last one', a
 });
 
 test('rejects invalid roles, oversized values, spoofed owners, dates, unknown keys and private fields on the public card', async () => {
-  for (const bad of [{ ownerId: 'bob' }, { childName: ' ' }, { childName: 'x'.repeat(21) },
-    { note: '' }, { childName: '乐乐' }, { childName: '小明' }, { childName: '张明妈妈' }, { childName: '王老师' }, { relationship: '爸爸' }, { isAdmin: true }]) {
+  for (const bad of [{ ownerId: 'bob' }, { childName: ' ' }, { childName: 'x'.repeat(129) },
+    { note: '' }, { relationship: '爸爸' }, { isAdmin: true }]) {
     await assertFails(signup(alice, key, bad));
   }
-  for (const bad of [{ eventId: 'invalid' }, { participantName: '王小星' }, {childName: '王小星'}, { participantRole: 'teacher' },
+  for (const bad of [{ eventId: 'invalid' }, { participantName: '王小星' }, {childName: '另一人'}, { participantRole: 'teacher' },
     { createdAt: new Date(0) }, { updatedAt: new Date(0) }, { note: '泄露' }, { ownerId: 'alice' }]) {
     await assertFails(signup(alice, key, {}, bad));
   }

@@ -15,11 +15,8 @@ export function cleanText(value: string) {
 
 export function fullName(value: string) {
   const name = cleanText(value);
-  const format = /^[\p{Script=Han}]+(?:·[\p{Script=Han}]+)*$|^[A-Za-z]+(?:[ '-][A-Za-z]+)+$/u;
-  if (name.length < 2 || name.length > VALIDATION_LIMITS.childNameMax || !format.test(name)
-    || /^(.)\1$|^小.$|爸爸|妈妈|爷爷|奶奶|外公|外婆|姥姥|姥爷|家长|老师|教师|宝宝|宝贝|一家|全家|小名|昵称|备注|父亲|母亲|舅舅|姑姑|姨妈|叔叔|阿姨|哥哥|姐姐|监护人|爹地|妈咪|爸$|妈$/.test(name)) {
-    throw new SignupError('请只填写孩子全名，例如「王明轩」');
-  }
+  if (!name) throw new SignupError('请填写孩子姓名');
+  if (name.length > VALIDATION_LIMITS.childNameMax) throw new SignupError('姓名最多 128 个字符');
   return name;
 }
 
@@ -56,7 +53,7 @@ export function eventSummary(records: RegistrationRecord[], event: SportsEvent) 
   const count = event.maxSlots === null
     ? '已确认 ' + list.length + ' 人'
     : list.length + '/' + event.maxSlots + ' ' + event.unit;
-  return { count };
+  return { count, names: list.map(r => r.childName || '已报名').join('、'), total: list.length };
 }
 
 export function formatWeChatSummary(records: RegistrationRecord[]) {
@@ -64,8 +61,8 @@ export function formatWeChatSummary(records: RegistrationRecord[]) {
   for (const category of EVENT_CATEGORIES) {
     lines.push('', '🌱 ' + category.title);
     for (const event of category.events) {
-      const { count } = eventSummary(records, event);
-      lines.push(event.name + '  ' + count);
+      const { count, names } = eventSummary(records, event);
+      lines.push(event.name + '  ' + count + (names ? '\n' + names : ''));
     }
   }
   return lines.join('\n');
@@ -81,7 +78,7 @@ export function csv(records: RegistrationRecord[]) {
     timeZone: 'Asia/Shanghai', dateStyle: 'short', timeStyle: 'medium', hour12: false,
   });
   const rows = [
-    ['运动项目', '孩子全名', '报名时间（北京时间）', '更新时间（北京时间）'],
+    ['运动项目', '孩子姓名', '报名时间（北京时间）', '更新时间（北京时间）'],
     ...records.map((r) => [
       EVENT_MAP[r.eventId].name, r.childName,
       time.format(r.createdAtMs), time.format(r.updatedAtMs),

@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, ChevronDown, ClipboardList, Pencil, Search, Send, ShieldCheck, Trash2, UserRound } from 'lucide-react';
 import { explain } from '../board';
-import { EVENT_CATEGORIES, EVENT_MAP, type RegistrationRecord } from '../data/events';
+import { EVENT_CATEGORIES, EVENT_MAP, VALIDATION_LIMITS, type RegistrationRecord } from '../data/events';
 import { cleanText, fullName, eventSummary, formatWeChatSummary } from '../data/signup';
-import { blankProfile, type Profile } from '../utils/localProfile';
+import { type Profile } from '../utils/localProfile';
 import type { PickEvent } from './Events';
 import { Progress, CopyButton, ErrorMessage, EventIcon, Expand, SheetButton, Spinner } from './Shared';
 
@@ -13,10 +13,11 @@ interface RecordsProps {
   onPick: PickEvent;
   editable: boolean;
   admin?: boolean;
+  primary?: string;
   onRemove?: (record: RegistrationRecord) => Promise<void>;
 }
 
-export function Records({ records, onPick, editable, admin, onRemove }: RecordsProps) {
+export function Records({ records, onPick, editable, admin, primary, onRemove }: RecordsProps) {
   const [confirmId, setConfirmId] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -47,7 +48,7 @@ export function Records({ records, onPick, editable, admin, onRemove }: RecordsP
                 {admin && <small>{new Date(record.createdAtMs).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })}</small>}
               </div>
               {canChange && <div className="record-actions">
-                <SheetButton className="icon-button" aria-label={'修改 ' + event.name + ' 报名'} onClick={() => onPick(event, record)}><Pencil />修改</SheetButton>
+                {(admin || primary !== record.childName) && <SheetButton className="icon-button" aria-label={'修改 ' + event.name + ' 报名'} onClick={() => onPick(event, record)}><Pencil />修改</SheetButton>}
                 {onRemove && <button className="icon-button danger-text" aria-label={'取消 ' + event.name + ' 报名'}
                   onClick={() => setConfirmId(record.id)}><Trash2 />取消</button>}
               </div>}
@@ -81,6 +82,7 @@ export function Mine({ records, editable, onPick, onRemove, profile, saveProfile
   synced: boolean;
 }) {
   const [draft, setDraft] = useState(profile);
+  const [editing, setEditing] = useState(!profile.childName);
   const [addFamily, setAddFamily] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -100,8 +102,11 @@ export function Mine({ records, editable, onPick, onRemove, profile, saveProfile
         await clear(mine);
         setConfirm(false);
       } else {
-        await rename(linked, childName);
+        if (linked.length && !editable) return;
+        fullName(childName);
+        if (linked.length) await rename(linked, childName);
         saveProfile(next, linked.length);
+        setEditing(false);
       }
     } catch (reason) {
       setError(explain(reason));
@@ -111,22 +116,30 @@ export function Mine({ records, editable, onPick, onRemove, profile, saveProfile
   }
   return <div className="content-pair mine">
     <section className="panel card-panel">
-      <div className="panel-heading"><h2><UserRound />我的报名名片</h2>
-        {(profile.childName) &&
-          <button className="subtle" onClick={() => { setDraft(blankProfile); saveProfile(blankProfile); }}>清除名片</button>}
-      </div>
-      <p className="desc">名片只存在本机，下次报名自动填好。</p>
-      <fieldset className="form-stack" disabled={busy}>
-        <label>孩子全名<input value={draft.childName} onChange={(e) => { setDraft({ childName: e.target.value }); setError(undefined); }}
-          maxLength={20} autoComplete="off" placeholder="请输入孩子的真实姓名" /></label>
-        <Expand show={editable && linked.length > 0}>
-          <div className="warning"><p>要把「{profile.childName}」已报的 {linked.length} 项也改成「{childName}」吗？</p>
-            <button className="soft wide" onClick={() => batch('rename')}>同步修改 {linked.length} 项报名</button>
+      {editing ? <form onSubmit={(e) => { e.preventDefault(); void batch('rename'); }}>
+        <fieldset className="form-stack" disabled={busy}>
+          <label>孩子姓名<input value={draft.childName} onChange={(e) => { setDraft({ childName: e.target.value }); setError(undefined); }}
+            maxLength={VALIDATION_LIMITS.childNameMax} autoComplete="off" enterKeyHint="done" placeholder="请输入孩子姓名" /></label>
+          {childName && records.some(r => r.childName === childName && !linked.includes(r)) &&
+            <p className="warning">接龙中已有同名记录，重名仍可继续登记。</p>}
+          <p className="desc">{linked.length ? '将同步更新这个名字下的 ' + linked.length + ' 项报名。' : '姓名保存在本机。'}报名后姓名会显示在班级接龙中。</p>
+          <ErrorMessage message={error} />
+          <div className="actions">
+            {profile.childName && <button type="button" className="soft" onClick={() => setEditing(false)}>取消</button>}
+            <button type="submit" className="primary wide" disabled={Boolean(profile.childName) && (!synced || Boolean(linked.length && !editable))}>
+              {busy ? <Spinner /> : <Check />}{profile.childName ? '保存修改' : '确认登记'}
+            </button>
           </div>
-        </Expand>
-        <button className="primary wide" onClick={() => { try { saveProfile({ childName: fullName(childName) }); } catch (e) { setError(explain(e)); } }}>{busy ? <Spinner /> : <Check />}{linked.length ? '仅保存名片' : '保存名片'}</button>
-        <ErrorMessage message={error} />
-      </fieldset>
+        </fieldset>
+      </form> : <motion.div initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }}>
+        <div className="panel-heading">
+          <h2><UserRound />报名姓名</h2>
+          <button className="subtle" disabled={busy || !synced || (!editable && mine.length > 0)}
+            onClick={() => { setDraft(profile); setError(undefined); setEditing(true); }}><Pencil />修改姓名</button>
+        </div>
+        <div className="confirmed-name" role="status"><strong>{profile.childName}</strong><span><Check />已登记</span></div>
+        <p className="desc">选好项目后，直接确认报名即可。</p>
+      </motion.div>}
     </section>
     <div className="stack personal">
       <section className="panel my-records">
@@ -134,7 +147,8 @@ export function Mine({ records, editable, onPick, onRemove, profile, saveProfile
           <span className="meta">{synced ? mine.length + ' 项' : '未同步'}</span>
         </div>
         {!synced ? <p className="desc">还未获取最新记录，请联网后刷新核实。</p> : mine.length ? <>
-          <Records records={mine} editable={editable} onPick={onPick} onRemove={onRemove} />
+          {!editing && <ErrorMessage message={error} />}
+          <Records primary={profile.childName} records={mine} editable={editable} onPick={onPick} onRemove={onRemove} />
           {editable && more.length > 0 && <div className="other-family">
             <button className="subtle" aria-expanded={addFamily} onClick={() => setAddFamily(!addFamily)}>
               为另一个孩子报名<ChevronDown className={addFamily ? 'up' : ''} />
@@ -153,8 +167,8 @@ export function Mine({ records, editable, onPick, onRemove, profile, saveProfile
           </Expand>
         </> : <div className="empty">
           <img src="./media/relay.webp" alt="" />
-          <p>这台设备上还没有{preview ? '试填' : '报名'}记录</p>
-          <button className="soft" onClick={go}>去挑选项目</button>
+          <p>{profile.childName ? '还没选项目，选好后点确认即可' : '还没有' + (preview ? '试填' : '报名') + '记录'}</p>
+          <button className="primary" onClick={go}>去挑选项目</button>
         </div>}
       </section>
 
@@ -172,14 +186,14 @@ export function Summary({ records, preview, synced }: { records: RegistrationRec
       {synced && <div><CopyButton label="复制接龙名单" text={summary} /></div>}
     </div>
     {synced ? <>
-      <p className="desc">{preview ? '仅为本机试填，非正式名单。' : '只统计报名人数，复制到群里也不含姓名。'}</p>
+      <p className="desc">{preview ? '仅为本机试填，非正式名单。' : '包含完整报名姓名，请仅在班级群内分享。'}</p>
       {EVENT_CATEGORIES.map((group) => <section className="summary-group" key={group.id}>
         <h3 style={{ backgroundColor: group.softTintBg }}>{group.title}</h3>
         <ul>{group.events.map((event) => {
-          const { count } = eventSummary(records, event);
+          const { count, names, total } = eventSummary(records, event);
           return <li key={event.id}>
             <EventIcon id={event.id} />
-            <div><strong>{event.name}</strong><Progress name={event.name} count={records.filter(r => r.eventId === event.id).length} max={event.maxSlots} /></div>
+            <div><strong>{event.name}</strong>{names && <p>{names}</p>}<Progress name={event.name} count={total} max={event.maxSlots} /></div>
             <small>{count}</small>
           </li>;
         })}</ul>

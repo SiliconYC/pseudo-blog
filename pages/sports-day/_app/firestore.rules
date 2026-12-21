@@ -32,12 +32,8 @@ service cloud.firestore {
       allow update: if organizer() && request.resource.data.open is bool &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['open']);
 
-      function fullName(value) {
-        return value is string && value.size() >= 2 && value.size() <= 20 &&
-          (value.matches('^[\\p{Han}]+(·[\\p{Han}]+)*$') ||
-            value.matches("^[A-Za-z]+([ '-][A-Za-z]+)+$")) &&
-          (value.size() != 2 || (value[0:1] != value[1:2] && value[0:1] != '小')) &&
-          !value.matches('.*(爸爸|妈妈|爷爷|奶奶|外公|外婆|姥姥|姥爷|家长|老师|教师|宝宝|宝贝|一家|全家|小名|昵称|备注|父亲|母亲|舅舅|姑姑|姨妈|叔叔|阿姨|哥哥|姐姐|监护人|爹地|妈咪|爸$|妈$).*');
+      function validName(value) {
+        return value is string && value.size() <= 128 && value.matches('^\\S(.*\\S)?$');
       }
 
       // 名额就是文档路径。不能通过自选文档 ID 在最后一席之外加人。
@@ -55,8 +51,8 @@ service cloud.firestore {
       function validEntry(key, entry) {
         let card = entry.card;
         return entry.keys().hasOnly(['ownerId', 'childName', 'card']) &&
-          fullName(entry.childName) &&
-          card.keys().hasOnly(['eventId', 'createdAt', 'updatedAt']) &&
+          validName(entry.childName) && card.childName == entry.childName &&
+          card.keys().hasOnly(['eventId', 'childName', 'createdAt', 'updatedAt']) &&
           validSeat(key, card.eventId) &&
           card.updatedAt == request.time &&
           card == getAfter(/databases/$(database)/documents/days/$(code)/roster/$(key)).data;

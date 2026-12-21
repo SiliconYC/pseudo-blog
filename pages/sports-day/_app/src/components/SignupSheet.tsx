@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { Check, ChevronRight, LockKeyhole, Trash2 } from 'lucide-react';
+import { Check, ChevronRight, UsersRound, Trash2 } from 'lucide-react';
 import { explain } from '../board';
 import {
   EVENT_CATEGORIES, VALIDATION_LIMITS, type RegistrationInput, type RegistrationRecord, type SportsEvent,
@@ -44,7 +44,7 @@ export function SignupSheet({ event: preset, record, additional, records, synced
 
   if (!event) {
     return <Sheet title="选个项目报名" close={close} locked={false} kind="picker"
-      caption={open || loading || !synced ? '点选项目，填写孩子全名' : '本次报名已截止'}>
+      caption={open || loading || !synced ? profile.childName ? '点选项目，确认报名' : '点选项目，填写孩子姓名' : '本次报名已截止'}>
       <div className="picker">
         {EVENT_CATEGORIES.map((group) => <section key={group.id} className={'pick-group ' + group.id}>
           <h3>{group.title}</h3>
@@ -73,13 +73,15 @@ export function SignupSheet({ event: preset, record, additional, records, synced
   const remaining = event.maxSlots === null ? null : Math.max(0, event.maxSlots - list.length);
   const full = synced && !record && remaining === 0;
   const closed = synced && !open && !admin;
-  const name = cleanText(child);
+  const fixed = !admin && !additional && !record && Boolean(profile.childName);
+  const name = fixed ? profile.childName : cleanText(child);
   const input = { eventId: event.id, childName: name };
-  const already = !admin && list.some((row) => row.id !== record?.id && row.mine &&
-    ((!record && !additional) || row.childName === name));
+  const already = !admin && !record && !additional && list.some(row => row.mine);
+  const duplicate = name && records.some(row => row.id !== record?.id && row.childName === name &&
+    (!row.mine || row.eventId === event.id));
   const title = (record ? '修改报名' : admin ? '补录报名' : preview ? '试填' : additional ? '另一个孩子' : '报名') + ' · ' + event.name;
-  const caption = loading ? '正在核实名额，可以先填写' :
-    already ? additional || record ? '这个孩子已报名，请勿重复提交' : '这项已报好，可在「我的报名」中修改' :
+  const caption = loading ? '正在核实名额' :
+    already ? '这项已报好，可在「我的报名」中修改' :
     !synced ? '暂时无法连接，可将信息私发老师确认' :
     preview ? '仅供试填，不会进入班级名单' :
     closed ? '报名已截止，请联系老师' :
@@ -105,7 +107,7 @@ export function SignupSheet({ event: preset, record, additional, records, synced
     try {
       clean = normalize(input);
     } catch (reason) {
-      setFieldError(name ? explain(reason) : '请填写孩子全名');
+      setFieldError(name ? explain(reason) : '请填写孩子姓名');
       nameField.current?.focus({ preventScroll: true });
       return;
     }
@@ -160,14 +162,15 @@ export function SignupSheet({ event: preset, record, additional, records, synced
     <form id={formId} noValidate onSubmit={submit}>
       <fieldset className="form-stack" disabled={busy || closed}>
         <Progress name={event.name} count={list.length} max={event.maxSlots} />
-        <label>孩子全名
+        {fixed ? <div className="confirmed-name"><span>报名姓名</span><strong>{name}</strong></div> : <label>孩子姓名
           {fieldError && <small role="alert" className="field-error">{fieldError}</small>}
-          <input ref={nameField} name="childName" required aria-label="孩子全名" aria-invalid={Boolean(fieldError) || undefined} value={child}
-            maxLength={VALIDATION_LIMITS.childNameMax} enterKeyHint="done" autoComplete="off" placeholder="请输入孩子的真实姓名"
+          <input ref={nameField} name="childName" required aria-label="孩子姓名" aria-invalid={Boolean(fieldError) || undefined} value={child}
+            maxLength={VALIDATION_LIMITS.childNameMax} enterKeyHint="done" autoComplete="off" placeholder="请输入孩子姓名"
             onChange={(e) => { setChild(e.target.value); setFieldError(undefined); setError(undefined); setManual(false); }} />
-        </label>
-        {!preview && !admin && <p className="privacy"><LockKeyhole />
-          <span>仅家长报名。全名仅本人和管理员可见，本机会记住姓名。数据存于香港。</span>
+        </label>}
+        {duplicate && <p role="status" className="warning">接龙中已有同名记录，请核对。重名仍可继续报名。</p>}
+        {!preview && !admin && <p className="privacy"><UsersRound />
+          <span>姓名将显示在班级名单和微信群接龙中。数据存于香港。</span>
         </p>}
         <ErrorMessage message={error} />
         <Expand show={busy && slow}>

@@ -28,7 +28,7 @@ export function Hero({ synced, open, loading, preview, start }: Omit<EventsProps
         <i /><span key={status}>{status}</span>
       </div>
       <h1>亲子运动会</h1>
-      <p>{closed ? '可在接龙汇总里查看' : '家长填写孩子全名即可'}</p>
+      <p>{closed ? '可在接龙汇总里查看' : '姓名只填一次，可报多项'}</p>
       <SheetButton className="start" onClick={start} disabled={closed}>
         {closed ? '报名已截止' : preview ? '选项目试填' : !synced && !loading ? '填写报名信息' : '选项目报名'}
         {!closed && <ArrowRight />}
@@ -60,7 +60,6 @@ function EventRow({ event, records, open, synced, preview, loading, onPick, inde
             {synced && !full ? <span>剩 <Count value={event.maxSlots! - list.length} /> {unit}</span> : '共 ' + event.maxSlots + ' ' + unit}
           </> : synced ? <span>已确认 <Count value={list.length} /> 人</span> : '不限名额'}
         </span>
-        {mine && <span className="roster"><span className="my-name">{list.filter(r => r.mine).map(r => r.childName).join('、')}</span></span>}
         <Progress name={event.name} count={list.length} max={event.maxSlots} />
       </span>
       <span className="join-action">
@@ -68,6 +67,9 @@ function EventRow({ event, records, open, synced, preview, loading, onPick, inde
         <span key={label}>{label}</span>
       </span>
     </SheetButton>
+    {list.length > 0 && <div className="roster" aria-label={event.name + '报名名单'}>
+      {list.map((r, i) => <span key={r.id}>{i > 0 && '、'}<span className={r.mine ? 'my-name' : undefined}>{r.childName || '已报名'}</span></span>)}
+    </div>}
   </div>;
 }
 

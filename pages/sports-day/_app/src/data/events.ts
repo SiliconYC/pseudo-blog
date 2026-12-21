@@ -46,7 +46,7 @@ export interface RegistrationRecord {
 
 export type RegistrationInput = Pick<RegistrationRecord, 'eventId' | 'childName'>;
 
-export const VALIDATION_LIMITS = { childNameMax: 20 } as const;
+export const VALIDATION_LIMITS = { childNameMax: 128 } as const;
 
 export const HERO_IMAGE_PATH = './media/race.webp';
 

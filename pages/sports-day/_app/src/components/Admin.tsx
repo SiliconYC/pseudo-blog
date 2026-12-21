@@ -101,8 +101,8 @@ export function Admin({ model, onPick }: { model: ModelState; onPick: PickEvent 
           <button className="primary" disabled={!synced || !list.length} onClick={() => downloadCsv(list)}><Download />导出 CSV</button>
         </div>
       </div>
-      <p className="desc">选择上方项目可筛选和补录。导出仅包含当前筛选结果，含孩子全名，请妥善保管。</p>
-      <SearchField value={term} change={setTerm} hint="搜索项目或孩子全名" />
+      <p className="desc">选择上方项目可筛选和补录。导出仅包含当前筛选结果，含孩子姓名，请妥善保管。</p>
+      <SearchField value={term} change={setTerm} hint="搜索项目或孩子姓名" />
       <Records records={list} editable={synced} admin onPick={onPick} />
       {!list.length && <p className="empty">暂无符合条件的报名</p>}
     </section>

@@ -69,7 +69,6 @@ svg { flex-shrink: 0; }
 .view[inert] { position: absolute; inset: var(--leave-offset, 0px) 0 auto; pointer-events: none; z-index: -1; }
 .view-host:has(> .view[inert]) { overflow: clip; }
 .view-host:has(> .view[inert]) > .view:not([inert]) { background: #fffaf0; }
-.card-panel .view-host:has(> .view[inert]) > .view:not([inert]) { background: white; }
 .page-width { width: min(1120px, calc(100% - 88px)); margin: auto; }
 main { padding-top: 24px; padding-bottom: 36px; }
 .startup { padding: clamp(24px, 16vh, 160px) 1rem 1rem; display: grid; justify-items: center; gap: 16px; }
@@ -182,11 +181,10 @@ input:focus:not([readonly]), textarea:focus:not([readonly]) { outline: none; bac
 .admin-events button[aria-pressed="true"] { background: #edf7e5; border-color: #6ba669; }
 
 
-.mine { grid-template-areas: "records card" "lookup card"; }
+.mine { grid-template-areas: "records card"; }
 .personal { display: contents; }
 .card-panel { grid-area: card; }
 .my-records { grid-area: records; }
-.lookup-panel { grid-area: lookup; }
 .help-content { padding: 0 0 6px; }
 .help-content h3 { font-size: 16px; margin: 18px 0 6px; }
 .help-content h3:first-child { margin-top: 2px; }
@@ -198,7 +196,7 @@ input:focus:not([readonly]), textarea:focus:not([readonly]) { outline: none; bac
 .toast button svg { color: currentColor; width: 15px; }
 .spinner { animation: spin 1s linear infinite; }
 .toast-check { display: grid; place-items: center; flex: none; }
-.toast-text { min-width: 0; }
+.toast-text { min-width: 0; overflow-wrap: anywhere; }
 .toast.success { gap: 12px; padding: 12px 12px 12px 16px; width: min(380px, calc(100% - 32px)); font-weight: 650; }
 .success .toast-check { width: 28px; height: 28px; background: #d3f3c6; border-radius: 50%; animation: tick-in .5s var(--ease) both; }
 .success .toast-check svg { color: #1b513a; width: 17px; stroke-width: 3; }
@@ -225,7 +223,7 @@ input:focus:not([readonly]), textarea:focus:not([readonly]) { outline: none; bac
   main { padding: 12px 0 calc(100px + env(safe-area-inset-bottom)); }
   .notice { font-size: 13px; padding: 9px 12px; margin-bottom: 10px; }
   .notice.preview { margin: 0 0 10px; font-size: 12px; text-align: center; }
-  .content-pair { grid-template-columns: minmax(0,1fr); grid-template-areas: "records" "card" "lookup"; }
+  .content-pair { grid-template-columns: minmax(0,1fr); grid-template-areas: "card" "records"; }
   .panel { padding: 19px; border-radius: 19px; }
   .panel h2 { font-size: 18px; }
   .content-pair, .stack { gap: 14px; }
@@ -252,3 +250,14 @@ input:focus:not([readonly]), textarea:focus:not([readonly]) { outline: none; bac
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
 }
+
+.confirmed-name {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 15px 16px; background: #eff8eb; color: #195739; border-radius: 14px;
+}
+.card-panel .confirmed-name { margin-top: 16px; }
+.confirmed-name strong { font-size: 21px; overflow-wrap: anywhere; }
+.confirmed-name span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 14px; }
+.confirmed-name svg { width: 18px; }
+.summary-group li > div { min-width: 0; overflow-wrap: anywhere; flex: 1; }
+.summary-group small { flex: none; }

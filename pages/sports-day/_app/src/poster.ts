@@ -60,7 +60,7 @@ export async function poster(url: string, backup: boolean) {
   ctx.drawImage(sun, 493, 750, 94, 94);
   ctx.restore();
   text(backup ? '长按识别备用二维码' : '长按识别二维码报名', 914, 49, '#214b35', 700);
-  text('选好项目，填上孩子全名，看到“报名成功”就报好啦', 974, 32, '#4a5d4a', 500);
+  text('选好项目，填上孩子姓名，看到“报名成功”就报好啦', 974, 32, '#4a5d4a', 500);
 
   const qr = QRCode.create(url, { errorCorrectionLevel: 'M' });
   const count = qr.modules.size;
@@ -75,7 +75,7 @@ export async function poster(url: string, backup: boolean) {
       if (qr.modules.get(y, x)) ctx.fillRect(origin + x * unit, top + y * unit, unit, unit);
     }
   }
-  text('如无法打开，请将孩子全名和项目私发老师确认', 1475, 31, '#435746', 500);
+  text('如无法打开，请将孩子姓名和项目私发老师确认', 1475, 31, '#435746', 500);
   text('本班专用，请勿外传', 1524, 26, '#70684d', 500);
   return canvas.toDataURL('image/png');
 }

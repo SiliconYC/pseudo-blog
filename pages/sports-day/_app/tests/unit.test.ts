@@ -25,17 +25,18 @@ test('all capped events have distinct, reusable seats; the whole-class event sta
   }
 });
 
-test('group summaries show totals without names', () => {
+test('group summaries show totals and names', () => {
   const text = formatWeChatSummary([testRecord]);
   assert.match(text, /剥玉米  1\/5/);
-  assert.doesNotMatch(text, /王小星/);
+  assert.match(text, /王小星/);
   for (const event of ALL_EVENTS) assert.ok(text.includes(event.name));
 });
 
-test('rejects nicknames, titles, relation, extra text and phone numbers', () => {
-  for (const childName of [' ', '张', '星星', '李老师', '张三爸爸', '小星妈', '王星（迟到）', '13800000000', '王'.repeat(21)]) {
-    assert.throws(() => normalize({ ...testRecord, childName }), /全名/);
+test('accepts free-form names while rejecting empty text', () => {
+  for (const childName of ['张', '星星', '李老师', '小明', '张三爸爸', 'A1', '王星（迟到）', '🌞']) {
+    assert.equal(normalize({ ...testRecord, childName }).childName, childName);
   }
+  assert.throws(() => normalize({ ...testRecord, childName: ' ' }), /姓名/);
   assert.deepEqual(normalize(testRecord), { eventId: 'family_corn', childName: '王小星' });
 });
 

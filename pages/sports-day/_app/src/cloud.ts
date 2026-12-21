@@ -82,7 +82,7 @@ export function firebaseBoard(db: Firestore, uid: string, code: string, admin?: 
   let currentIds = new Set<string>();
 
   const cardFor = (input: RegistrationInput, createdAt: unknown) => ({
-    eventId: input.eventId,
+    eventId: input.eventId, childName: input.childName,
     createdAt, updatedAt: serverTimestamp(),
   });
 
@@ -120,13 +120,13 @@ export function firebaseBoard(db: Firestore, uid: string, code: string, admin?: 
         currentIds = new Set(publicCards.keys());
         for (const [id, card] of publicCards) {
           const entry = privateEntries.get(id);
-          // 分开订阅的两份快照可能先后抵达，绝不把旧姓名拼给后来占到同一名额的人。
+          // 分开订阅的两份快照可能先后抵达，只用同一版本判断归属。
           const own = entry && version(entry.card.updatedAt) === version(card.updatedAt) ? entry : undefined;
           if (admin && !own) return;
           records.push({
             id, eventId: card.eventId, createdAtMs: card.createdAt.toMillis(),
             updatedAtMs: card.updatedAt.toMillis(), version: version(card.updatedAt),
-            childName: own?.childName ?? '', mine: own?.ownerId === uid,
+            childName: card.childName ?? own?.childName ?? '', mine: own?.ownerId === uid,
           });
         }
         records.sort((a, b) => a.createdAtMs - b.createdAtMs || a.id.localeCompare(b.id));
