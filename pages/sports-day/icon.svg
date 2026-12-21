@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+  <title>阳光田园</title>
+  <g fill="none" stroke="#f59425" stroke-width="7" stroke-linecap="round">
+    <path d="M48 5v7M48 84v7M5 48h7m72 0h7M17.6 17.6l5 5m50.8 50.8 5 5m-60.8 0 5-5m50.8-50.8 5-5"/>
+  </g>
+  <circle cx="48" cy="48" r="30" fill="#ffd352" stroke="#f8a12c" stroke-width="2.4"/>
+  <g fill="#533827">
+    <ellipse cx="38" cy="44" rx="3.3" ry="4.4"/>
+    <ellipse cx="58" cy="44" rx="3.3" ry="4.4"/>
+    <path d="M41 54q7 10 14 0" fill="none" stroke="#533827" stroke-linecap="round" stroke-width="3.6"/>
+  </g>
+  <g fill="#ff885a"><ellipse cx="30" cy="52" rx="5.2" ry="3.5"/><ellipse cx="66" cy="52" rx="5.2" ry="3.5"/></g>
+</svg>

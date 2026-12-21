@@ -1,0 +1,6 @@
+# 构建产物和第三方许可按原字节分发，保留脚本字符串及许可中的空白。
+bundle/*.js -text -whitespace linguist-generated=true
+bundle/*.css -text linguist-generated=true
+bundle/licenses.txt -text -whitespace linguist-vendored=true
+media/OFL.txt -text -whitespace linguist-vendored=true
+index.html -text linguist-generated=true

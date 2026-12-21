@@ -1,0 +1,12 @@
+{
+  "name": "阳光田园亲子运动会 · 报名接龙",
+  "short_name": "亲子运动会",
+  "lang": "zh-CN",
+  "display": "browser",
+  "theme_color": "#fffaf0",
+  "background_color": "#fffaf0",
+  "icons": [
+    { "src": "./media/icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "./media/icon-512.png", "type": "image/png", "sizes": "512x512" }
+  ]
+}

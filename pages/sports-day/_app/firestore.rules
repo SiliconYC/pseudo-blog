@@ -1,0 +1,95 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function authenticated() {
+      return request.auth != null;
+    }
+
+    // 授权账号和班级邀请码仅由项目所有者在数据库中配置。
+    function organizer() {
+      return authenticated() &&
+        request.auth.token.firebase.sign_in_provider == 'google.com' &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email == get(/databases/$(database)/documents/settings/organizer).data.email;
+    }
+
+    match /settings/organizer {
+      allow get: if organizer();
+    }
+
+    match /days/{code} {
+      function member() {
+        return authenticated() && code.matches('^[a-f0-9]{36}$') &&
+          exists(/databases/$(database)/documents/days/$(code));
+      }
+
+      function accepting() {
+        return authenticated() &&
+          get(/databases/$(database)/documents/days/$(code)).data.open == true;
+      }
+
+      allow get: if authenticated() && code.matches('^[a-f0-9]{36}$');
+      allow update: if organizer() && request.resource.data.open is bool &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['open']);
+
+      function validText(value, maximum) {
+        return value is string && value.size() > 0 && value.size() <= maximum &&
+          value.matches('^\\S(.*\\S)?$');
+      }
+
+      // 名额就是文档路径。不能通过自选文档 ID 在最后一席之外加人。
+      function validSeat(key, event, role) {
+        return (event in ['relay_crawl', 'relay_seed', 'relay_harvest', 'relay_cart'] &&
+                role == 'child' && key == event + '-1') ||
+               (event == 'relay_sugarcane' && role == 'child' && key.matches('^relay_sugarcane-[12]$')) ||
+               (event == 'kids_tug' && role == 'child' && key.matches('^kids_tug-[a-zA-Z0-9]{20}$')) ||
+               (event == 'family_pole' && role == 'family' && key.matches('^family_pole-[1-8]$')) ||
+               (event == 'family_corn' && role == 'family' && key.matches('^family_corn-[1-5]$')) ||
+               (event in ['pk_snake', 'pk_tug'] && role in ['teacher', 'parent'] &&
+                key.matches('^' + event + '-[1-8]$'));
+      }
+
+      function validEntry(key, entry) {
+        let card = entry.card;
+        return entry.keys().hasOnly(['ownerId', 'childName', 'note', 'card']) &&
+          validText(entry.childName, 20) &&
+          entry.note is string && entry.note.size() <= 40 && entry.note.matches('^.*$') &&
+          card.keys().hasOnly(['eventId', 'participantName', 'participantRole', 'createdAt', 'updatedAt']) &&
+          validText(card.participantName, 32) &&
+          validSeat(key, card.eventId, card.participantRole) &&
+          card.updatedAt == request.time &&
+          card == getAfter(/databases/$(database)/documents/days/$(code)/roster/$(key)).data;
+      }
+
+      match /entries/{key} {
+        function mine() {
+          return authenticated() && resource.data.ownerId == request.auth.uid;
+        }
+        function canEdit() {
+          return (mine() && accepting()) || organizer();
+        }
+        allow read: if member() && (mine() || organizer());
+        allow create: if (accepting() || organizer()) &&
+          request.resource.data.ownerId == request.auth.uid &&
+          request.resource.data.card.createdAt == request.time &&
+          validEntry(key, request.resource.data);
+        allow update: if canEdit() &&
+          request.resource.data.ownerId == resource.data.ownerId &&
+          request.resource.data.card.createdAt == resource.data.card.createdAt &&
+          request.resource.data.card.eventId == resource.data.card.eventId &&
+          validEntry(key, request.resource.data);
+        allow delete: if canEdit() &&
+          !existsAfter(/databases/$(database)/documents/days/$(code)/roster/$(key));
+      }
+
+      // 班级只读到接龙展示字段。两份数据必须随同一次原子写入增删改。
+      match /roster/{key} {
+        allow read: if member();
+        allow create, update: if authenticated() && request.resource.data.updatedAt == request.time &&
+          request.resource.data == getAfter(/databases/$(database)/documents/days/$(code)/entries/$(key)).data.card;
+        allow delete: if authenticated() &&
+          !existsAfter(/databases/$(database)/documents/days/$(code)/entries/$(key));
+      }
+    }
+  }
+}

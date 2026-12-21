@@ -1,0 +1,50 @@
+{
+  "name": "sunny-sports-day",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.16"
+  },
+  "dependencies": {
+    "firebase": "12.19.0",
+    "lucide-react": "1.94.0",
+    "motion": "15.0.3",
+    "qrcode": "1.5.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@firebase/rules-unit-testing": "5.0.2",
+    "@playwright/test": "1.66.1",
+    "@resvg/resvg-js": "2.6.2",
+    "@types/node": "22.20.8",
+    "@types/pngjs": "6.0.5",
+    "@types/qrcode": "1.5.6",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
+    "firebase-tools": "16.0.1",
+    "jsqr": "1.4.0",
+    "pngjs": "7.0.0",
+    "tsx": "4.23.16",
+    "typescript": "7.1.2"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/serve.mjs",
+    "dev": "npm run build && npm run preview",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:unit": "tsx --test tests/unit.test.ts",
+    "test:rules": "tsx --test tests/rules.test.ts",
+    "test:browser": "node scripts/build.mjs --emulator && playwright test",
+    "test:integration": "npm run test:rules && npm run test:browser",
+    "test": "npm run typecheck && npm run test:unit && npm run build && firebase emulators:exec --only auth,firestore --project demo-sports-day \"npm run test:integration\"",
+    "deploy": "npm run build && firebase deploy --only firestore:rules,hosting --project kids-field-day-demo"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "1.14.7",
+    "glob": "14.0.9"
+  }
+}
