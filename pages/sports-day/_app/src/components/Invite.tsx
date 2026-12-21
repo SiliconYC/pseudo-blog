@@ -26,7 +26,7 @@ export function Invite({ primary, alternate }: { primary: string; alternate: str
       <div className="poster">
         {image ? <>
           <img src={image} alt="长按保存班级报名二维码海报" />
-          <a className="primary wide" download={'阳光田园亲子运动会-' + (backup ? '备用' : '班级') + '报名.png'} href={image}>
+          <a className="primary wide" download={'小云雀亲子运动会-' + (backup ? '备用' : '班级') + '报名.png'} href={image}>
             <Download />保存海报
           </a>
         </> : !error && <Spinner />}

@@ -62,14 +62,22 @@ export default function App({ route }: { route: Route }) {
   }, [key]);
 
   useEffect(() => {
-    document.title = '阳光田园亲子运动会 · ' + (tab === 'events' ? '报名接龙' : tab === 'mine' ? '我的报名' : '接龙汇总');
+    document.title = '小云雀亲子运动会 · ' + (tab === 'events' ? '报名接龙' : tab === 'mine' ? '我的报名' : '接龙汇总');
   }, [tab]);
 
   useEffect(() => {
     if (!toast || restoring) return;
     const dismiss = () => setToast(undefined);
-    const timer = window.setTimeout(dismiss, toast.undo || toast.detail ? 6800 : 2800);
-    return () => clearTimeout(timer);
+    const timer = window.setTimeout(dismiss, toast.undo ? 6800 : toast.detail ? 1500 : 2800);
+    if (toast.detail) {
+      window.addEventListener('touchmove', dismiss, { passive: true });
+      window.addEventListener('wheel', dismiss, { passive: true });
+    }
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('touchmove', dismiss);
+      window.removeEventListener('wheel', dismiss);
+    };
   }, [toast, restoring]);
 
   function ready(): Board {
@@ -130,7 +138,7 @@ export default function App({ route }: { route: Route }) {
     <header className="topbar">
       <div className="page-width top-inner">
         <button className="brand" onClick={() => select('events')}>
-          <img src="./icon.svg" width="42" height="42" alt="" />阳光田园
+          <img src="./icon.svg" width="42" height="42" alt="" />小云雀
         </button>
         <Navigation tab={tab} select={select} count={mine.length} />
         {!activeName && synced && records.length > 0 && tab === 'events' ?

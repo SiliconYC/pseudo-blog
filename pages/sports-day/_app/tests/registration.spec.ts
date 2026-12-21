@@ -47,7 +47,7 @@ async function signup(page: Page, item: string, name: string) {
 test('public practice never touches a real class; family card survives reload', async ({ page }) => {
   await page.goto('./');
   await expect(page.locator('link[rel="preconnect"]')).toHaveCount(0);
-  await expect(page).toHaveTitle(/阳光田园亲子运动会 · 报名接龙/);
+  await expect(page).toHaveTitle(/小云雀亲子运动会 · 报名接龙/);
   await expect(page.locator('.notice')).toContainText('试填');
   await button(page, '亲子项目').click();
   await button(page, '扁担接力赛 · 试报名').click();

@@ -52,7 +52,7 @@ export function eventSummary(records: RegistrationRecord[], event: SportsEvent) 
 }
 
 export function formatWeChatSummary(records: RegistrationRecord[]) {
-  const lines = ['阳光田园亲子运动会 · 报名接龙'];
+  const lines = ['小云雀亲子运动会 · 报名接龙'];
   for (const category of EVENT_CATEGORIES) {
     lines.push('', '🌱 ' + category.title);
     for (const event of category.events) {
@@ -86,7 +86,7 @@ export function downloadCsv(records: RegistrationRecord[]) {
   const blob = new Blob([csv(records)], { type: 'text/csv;charset=utf-8' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
-  link.download = '阳光田园亲子运动会-报名-' + new Date().toISOString().slice(0, 10) + '.csv';
+  link.download = '小云雀亲子运动会-报名-' + new Date().toISOString().slice(0, 10) + '.csv';
   document.body.append(link);
   link.click();
   link.remove();

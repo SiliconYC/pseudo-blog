@@ -11,7 +11,7 @@ async function load(path: string) {
 export async function poster(url: string, backup: boolean) {
   const [banner, sun] = await Promise.all([
     load('./media/sunny.webp'), load('./media/icon-192.png'),
-    document.fonts.load('80px KuaiLe', '阳光田园亲子运动会'),
+    document.fonts.load('80px KuaiLe', '小云雀亲子运动会'),
   ]);
   const canvas = document.createElement('canvas');
   canvas.width = 1080;
@@ -42,12 +42,12 @@ export async function poster(url: string, backup: boolean) {
   ctx.save();
   ctx.translate(540, 214);
   ctx.rotate(-0.024);
-  const total = ctx.measureText('阳光田园亲子运动会').width;
+  const total = ctx.measureText('小云雀亲子运动会').width;
   ctx.textAlign = 'left';
   ctx.fillStyle = '#215e39';
-  ctx.fillText('阳光田园', -total / 2, 0);
+  ctx.fillText('小云雀', -total / 2, 0);
   ctx.fillStyle = '#d9531d';
-  ctx.fillText('亲子运动会', -total / 2 + ctx.measureText('阳光田园').width, 0);
+  ctx.fillText('亲子运动会', -total / 2 + ctx.measureText('小云雀').width, 0);
   ctx.restore();
   ctx.fillStyle = '#fff9eb';
   ctx.beginPath();
