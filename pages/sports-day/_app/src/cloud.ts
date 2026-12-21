@@ -82,7 +82,7 @@ export function firebaseBoard(db: Firestore, uid: string, code: string, admin?: 
   let currentIds = new Set<string>();
 
   const cardFor = (input: RegistrationInput, createdAt: unknown) => ({
-    eventId: input.eventId, participantName: input.participantName, participantRole: input.participantRole,
+    eventId: input.eventId,
     createdAt, updatedAt: serverTimestamp(),
   });
 
@@ -97,7 +97,7 @@ export function firebaseBoard(db: Firestore, uid: string, code: string, admin?: 
         if (input) {
           const clean = normalize(input);
           const card = cardFor(clean, data.card.createdAt);
-          tx.set(personal, { ownerId: data.ownerId, childName: clean.childName, note: clean.note, card });
+          tx.set(personal, { ownerId: data.ownerId, childName: clean.childName, card });
           tx.set(shared, card);
         } else {
           tx.delete(personal);
@@ -120,14 +120,13 @@ export function firebaseBoard(db: Firestore, uid: string, code: string, admin?: 
         currentIds = new Set(publicCards.keys());
         for (const [id, card] of publicCards) {
           const entry = privateEntries.get(id);
-          // 分开订阅的两份快照可能先后抵达，绝不把旧备注拼给后来占到同一名额的人。
+          // 分开订阅的两份快照可能先后抵达，绝不把旧姓名拼给后来占到同一名额的人。
           const own = entry && version(entry.card.updatedAt) === version(card.updatedAt) ? entry : undefined;
           if (admin && !own) return;
           records.push({
-            id, eventId: card.eventId, participantName: card.participantName,
-            participantRole: card.participantRole, createdAtMs: card.createdAt.toMillis(),
+            id, eventId: card.eventId, createdAtMs: card.createdAt.toMillis(),
             updatedAtMs: card.updatedAt.toMillis(), version: version(card.updatedAt),
-            childName: own?.childName ?? '', note: own?.note ?? '', mine: own?.ownerId === uid,
+            childName: own?.childName ?? '', mine: own?.ownerId === uid,
           });
         }
         records.sort((a, b) => a.createdAtMs - b.createdAtMs || a.id.localeCompare(b.id));
@@ -183,7 +182,7 @@ export function firebaseBoard(db: Firestore, uid: string, code: string, admin?: 
           id = nextSlot(event, occupied, () => randomId);
         }
         const card = cardFor(clean, serverTimestamp());
-        tx.set(doc(entries, id), { ownerId: uid, childName: clean.childName, note: clean.note, card });
+        tx.set(doc(entries, id), { ownerId: uid, childName: clean.childName, card });
         tx.set(doc(roster, id), card);
       });
     },

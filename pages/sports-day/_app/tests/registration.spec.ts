@@ -36,10 +36,9 @@ async function start(page: Page) {
   await expect(page.locator('.status')).toHaveText('报名进行中');
 }
 
-async function signup(page: Page, item: string, name: string, note = '') {
+async function signup(page: Page, item: string, name: string) {
   await button(page, item + ' · 报名').click();
-  await dialog(page).getByLabel('宝贝小名').fill(name);
-  if (note) await dialog(page).getByLabel(/备注/).fill(note);
+  await dialog(page).getByLabel('孩子全名').fill(name);
   await button(dialog(page), '确认报名').click();
   await expect(dialog(page)).toHaveCount(0);
   await expect(page.locator('.roster').filter({ hasText: name }).first()).toBeVisible();
@@ -65,15 +64,15 @@ test('public practice never touches a real class; family card survives reload', 
   await expect(page.locator('.notice')).toContainText('试填');
   await button(page, '亲子项目').click();
   await button(page, '扁担接力赛 · 试报名').click();
-  await dialog(page).getByLabel('宝贝小名').fill('示例');
-  await button(dialog(page), '爸爸').click();
+  await dialog(page).getByLabel('孩子全名').fill('陈示例');
+  await expect(dialog(page).locator('input')).toHaveCount(1);
   await button(dialog(page), '保存试填').click();
-  await expect(page.locator('.roster').getByText('示例一家（爸爸）')).toBeVisible();
+  await expect(page.locator('.roster').getByText('陈示例')).toBeVisible();
   await page.reload();
-  await expect(page.locator('.profile-button')).toContainText('示例');
+  await expect(page.locator('.profile-button')).toContainText('陈示例');
   await button(page, '剥玉米 · 试报名').click();
-  await expect(dialog(page).getByLabel('宝贝小名')).toHaveValue('示例');
-  await expect(button(dialog(page), '爸爸')).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog(page).getByLabel('孩子全名')).toHaveValue('陈示例');
+  await expect(dialog(page).locator('input')).toHaveCount(1);
   await button(dialog(page), '关闭弹窗').click();
   await expect(dialog(page)).toHaveCount(0);
   await nav(page, '接龙汇总').click();
@@ -84,15 +83,37 @@ test('public practice never touches a real class; family card survives reload', 
   await expect(page.locator('.profile-button')).toHaveText('报名须知');
 });
 
-test('concurrent last seat has one owner; class aliases cannot take over or read notes', async ({ browser, page }) => {
+test('two-seat progress is shared without disclosing either name and disappears at capacity', async ({ page, browser }) => {
+  const other = await browser.newPage({ baseURL: test.info().project.use.baseURL });
+  try {
+    await Promise.all([start(page), start(other)]);
+    await expect(page.locator('.seat-progress')).toHaveCount(0);
+    await expect(page.locator('.filter-active')).toHaveCSS('border-radius', '11px');
+    await signup(page, '扛甘蔗', '林晓云');
+    for (const p of [page, other]) {
+      const bar = p.locator('.catalog .seat-progress');
+      await expect(bar).toBeVisible();
+      await expect(bar).toHaveAttribute('aria-valuenow', '1');
+      await expect(bar).toHaveAttribute('aria-valuemax', '2');
+    }
+    await expect(other.locator('body')).not.toContainText('林晓云');
+    await signup(other, '扛甘蔗', '许晓明');
+    await expect(page.locator('.catalog .seat-progress')).toHaveCount(0);
+    await expect(page.locator('body')).not.toContainText('许晓明');
+    await expect(other.locator('.catalog .seat-progress')).toHaveCount(0);
+  } finally {
+    await other.close();
+  }
+});
+
+test('concurrent last seat has one owner; class aliases cannot take over or read names', async ({ browser, page }) => {
   const other = await browser.newPage({ baseURL: test.info().project.use.baseURL });
   try {
     await Promise.all([start(page), start(other)]);
     const pages = [page, other];
     await Promise.all(pages.map(async (p, i) => {
       await button(p, '爬爬乐 · 报名').click();
-      await dialog(p).getByLabel('宝贝小名').fill('选手' + i);
-      await dialog(p).getByLabel(/备注/).fill('私人信息' + i);
+      await dialog(p).getByLabel('孩子全名').fill(['林小云', '王小风'][i]);
     }));
     // 等两个面板都入场再同时提交，避免慢的一端等动画时已经收到另一端的满员通知。
     const submit = pages.map((p) => button(dialog(p), '确认报名'));
@@ -108,50 +129,48 @@ test('concurrent last seat has one owner; class aliases cannot take over or read
     await expect(dialog(loser)).toHaveCount(0);
     await expect(button(loser, '爬爬乐 · 已满')).toBeDisabled();
     await nav(loser, '我的报名').click();
-    await loser.getByLabel('宝贝小名').fill(alias);
+    await loser.getByLabel('孩子全名').fill(alias);
     await button(loser, '保存名片').click();
-    await loser.getByRole('searchbox').fill(alias);
-    await expect(loser.locator('.records')).toContainText(alias);
     await expect(loser.locator('.records button')).toHaveCount(0);
-    await expect(loser.locator('body')).not.toContainText('私人信息');
-    await nav(winner, '接龙汇总').click();
-    await expect(winner.locator('.summary')).toContainText(alias);
-    await expect(winner.locator('.summary')).not.toContainText('私人信息');
+    for (const p of pages) {
+      await nav(p, '接龙汇总').click();
+      await expect(p.locator('.summary')).toContainText('1/1');
+      await expect(p.locator('.summary')).not.toContainText(alias);
+    }
   } finally {
     await other.close();
   }
 });
 
-test('profile save, edit, undo, synchronized rename, teacher role and batch clear', async ({ page }) => {
+test('profile save, edit, undo, synchronized rename, parent-only and batch clear', async ({ page }) => {
   await start(page);
-  await signup(page, '爬爬乐', '小禾', '示例备注');
-  await signup(page, '剥玉米', '小禾');
-  await signup(page, '幼儿拔河（全班）', '小禾');
+  await signup(page, '爬爬乐', '陈小禾');
+  await signup(page, '剥玉米', '陈小禾');
+  await signup(page, '幼儿拔河（全班）', '陈小禾');
   await button(page, '贪吃蛇 · 报名').click();
-  await button(dialog(page), '教师队').click();
-  await dialog(page).getByLabel('老师称呼').fill('示例老师');
+  await expect(dialog(page)).not.toContainText(/教师|陪同|备注/);
+  await dialog(page).getByLabel('孩子全名').fill('陈小禾');
   await button(dialog(page), '确认报名').click();
   await expect(dialog(page)).toHaveCount(0);
   await page.reload();
-  await expect(page.locator('.profile-button')).toHaveText('示例老师');
+  await expect(page.locator('.profile-button')).toHaveText('陈小禾');
   await nav(page, '我的报名').click();
   await expect(page.locator('.records li')).toHaveCount(4);
-  await button(page, '我是家长').click();
-  await page.getByLabel('宝贝小名').fill('小米');
-  await button(page, '同步修改 3 项报名').click();
-  await expect(page.locator('.records')).toContainText('小米一家（妈妈）');
-  await expect(page.locator('.records')).toContainText('示例老师');
+  await page.getByLabel('孩子全名').fill('陈小米');
+  await button(page, '同步修改 4 项报名').click();
+  await expect(page.locator('.records')).toContainText('陈小米');
+  await expect(page.locator('.records')).not.toContainText('陈小禾');
   await button(page, '修改 剥玉米 报名').click();
-  await button(dialog(page), '全家').click();
+  await dialog(page).getByLabel('孩子全名').fill('王天明');
   await button(dialog(page), '保存修改').click();
   await expect(dialog(page)).toHaveCount(0);
-  await expect(page.locator('.records')).not.toContainText('小米一家（妈妈）');
+  await expect(page.locator('.records')).toContainText('王天明');
   await button(page, '取消 爬爬乐 报名').click();
   await button(page, '确认退出').click();
   await expect(page.locator('.records li')).toHaveCount(3);
   await button(page, '撤销').click();
   await expect(page.locator('.records li')).toHaveCount(4);
-  await expect(page.locator('.records')).toContainText('示例备注');
+  await expect(page.locator('.records')).toContainText('王天明');
   await button(page, '清空我的 4 项报名').click();
   await button(page, '确认清空').click();
   await expect(page.locator('.records li')).toHaveCount(0);
@@ -178,38 +197,38 @@ test('a family can clear nine registrations across transaction boundaries and re
 
 test('authorized organizer can export Chinese CSV, close, correct, supplement and reopen; signing out keeps the parent session', async ({ page }) => {
   await start(page);
-  await signup(page, '五谷丰收', '小云', '=1+1');
+  await signup(page, '五谷丰收', '陈小云');
   await login(page);
   await expect(button(page, '退出登录')).toBeVisible();
-  await expect(page.locator('.records')).toContainText('=1+1');
-  await page.getByRole('searchbox').fill('小云');
+  await expect(page.locator('.records')).toContainText('陈小云');
+  await page.getByRole('searchbox').fill('陈小云');
   const [download] = await Promise.all([page.waitForEvent('download'), button(page, '导出 CSV').click()]);
   const text = await readFile(await download.path(), 'utf8');
-  expect(text).toContain('小云');
-  expect(text).toContain("'=1+1");
+  expect(text).toContain('陈小云');
+  expect(text).toContain('孩子全名');
   await button(page, '截止报名').click();
   await button(page, '确认截止').click();
   await expect(button(page, '重新开放报名')).toBeVisible();
   await button(page, '修改 五谷丰收 报名').click();
-  await dialog(page).getByLabel('宝贝小名').fill('小风');
+  await dialog(page).getByLabel('孩子全名').fill('陈小风');
   await button(dialog(page), '保存修改').click();
   await expect(dialog(page)).toHaveCount(0);
   await button(page, '查看全部').click();
-  await expect(page.locator('.records')).toContainText('小风');
+  await expect(page.locator('.records')).toContainText('陈小风');
   await page.locator('.admin-events button').filter({ hasText: '扛甘蔗' }).click();
   await button(page, '补录报名').click();
-  await dialog(page).getByLabel('宝贝小名').fill('小雨');
+  await dialog(page).getByLabel('孩子全名').fill('陈小雨');
   await button(dialog(page), '确认补录').click();
   await expect(dialog(page)).toHaveCount(0);
-  await expect(page.locator('.records')).toContainText('小雨');
+  await expect(page.locator('.records')).toContainText('陈小雨');
   await button(page, '重新开放报名').click();
   await button(page, '确认开放').click();
   await expect(button(page, '截止报名')).toBeVisible();
   await button(page, '退出登录').click();
   await expect(button(page, '使用 Google 登录')).toBeVisible();
   await start(page);
-  await expect(page.locator('.my-name')).toHaveText('小风');
-  await expect(page.locator('.roster').filter({ hasText: '小雨' })).toBeVisible();
+  await expect(page.locator('.my-name')).toHaveText('陈小风');
+  await expect(page.locator('.roster').filter({ hasText: '陈小雨' })).toHaveCount(0);
 });
 
 test('unlisted Google user is denied and an invalid link never appears live', async ({ page }) => {
@@ -229,14 +248,14 @@ test('families may start typing during sign-in, keeping the same form until capa
   await page.goto(invite);
   try {
     await button(page, '推车运粮 · 报名').click();
-    await dialog(page).getByLabel('宝贝小名').fill('小萌');
+    await dialog(page).getByLabel('孩子全名').fill('陈小萌');
     await expect(button(dialog(page), '正在核实名额…')).toBeDisabled();
   } finally {
     release();
   }
-  await expect(dialog(page).getByLabel('宝贝小名')).toHaveValue('小萌');
+  await expect(dialog(page).getByLabel('孩子全名')).toHaveValue('陈小萌');
   await button(dialog(page), '确认报名').click();
-  await expect(page.locator('.roster .my-name')).toHaveText('小萌');
+  await expect(page.locator('.roster .my-name')).toHaveText('陈小萌');
 });
 
 test('a failed anonymous sign-in offers a message only, then reconnects without sending it', async ({ page }) => {
@@ -245,7 +264,7 @@ test('a failed anonymous sign-in offers a message only, then reconnects without 
   await page.goto(invite);
   await expect(page.locator('.notice')).toContainText('私发老师', { timeout: 13000 });
   await button(page, '播种小达人 · 填信息').click();
-  await dialog(page).getByLabel('宝贝小名').fill('小星');
+  await dialog(page).getByLabel('孩子全名').fill('陈小星');
   await button(page, '生成报名信息').click();
   await expect(dialog(page)).toContainText('待老师确认');
   await page.evaluate(() => {
@@ -253,7 +272,7 @@ test('a failed anonymous sign-in offers a message only, then reconnects without 
     document.execCommand = () => false;
   });
   await button(dialog(page), '复制报名信息').click();
-  await expect(dialog(page).getByLabel('手动复制')).toHaveValue(/播种小达人[\s\S]*小星/);
+  await expect(dialog(page).getByLabel('手动复制')).toHaveValue(/播种小达人[\s\S]*陈小星/);
   await expect(page.locator('.roster')).toHaveCount(0);
   await button(page, '关闭弹窗').click();
   await expect(dialog(page)).toHaveCount(0);

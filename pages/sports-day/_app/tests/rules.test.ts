@@ -43,15 +43,14 @@ after(async () => env?.cleanup());
 const entry = (db: Firestore, id = key) => doc(db, base, 'entries', id);
 const publicCard = (db: Firestore, id = key) => doc(db, base, 'roster', id);
 const card = (event?: SportsEvent) => ({
-  eventId: event?.id ?? 'relay_crawl', participantName: '小星',
-  participantRole: event?.defaultRole ?? 'child',
+  eventId: event?.id ?? 'relay_crawl',
   createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
 });
 
 function signup(db: Firestore, id = key, options: Record<string, unknown> = {}, shared: Record<string, unknown> = {}, event?: SportsEvent) {
   const data = { ...card(event), ...shared };
   const batch = writeBatch(db);
-  batch.set(entry(db, id), { ownerId: 'alice', childName: '小星', note: '内部备注', card: data, ...options });
+  batch.set(entry(db, id), { ownerId: 'alice', childName: '王小星', card: data, ...options });
   batch.set(publicCard(db, id), data);
   return batch.commit();
 }
@@ -87,6 +86,10 @@ test('owners can see their details, the class can only read public cards', async
 });
 
 test('every event permits the exact prescribed slots, including the last one', async () => {
+  await assertSucceeds(signup(alice, key, { childName: '张明' }));
+  await assertSucceeds(remove(alice));
+  await assertSucceeds(signup(alice, key, { childName: 'Ada Lee' }));
+  await assertSucceeds(remove(alice));
   for (const event of ALL_EVENTS) {
     if (event.maxSlots === null) {
       await assertSucceeds(signup(alice, event.id + '-' + 'A'.repeat(20), {}, {}, event));
@@ -100,10 +103,10 @@ test('every event permits the exact prescribed slots, including the last one', a
 
 test('rejects invalid roles, oversized values, spoofed owners, dates, unknown keys and private fields on the public card', async () => {
   for (const bad of [{ ownerId: 'bob' }, { childName: ' ' }, { childName: 'x'.repeat(21) },
-    { note: 'a'.repeat(41) }, { isAdmin: true }]) {
+    { note: '' }, { childName: '乐乐' }, { childName: '小明' }, { childName: '张明妈妈' }, { childName: '王老师' }, { relationship: '爸爸' }, { isAdmin: true }]) {
     await assertFails(signup(alice, key, bad));
   }
-  for (const bad of [{ eventId: 'invalid' }, { participantName: 123 }, { participantRole: 'teacher' },
+  for (const bad of [{ eventId: 'invalid' }, { participantName: '王小星' }, {childName: '王小星'}, { participantRole: 'teacher' },
     { createdAt: new Date(0) }, { updatedAt: new Date(0) }, { note: '泄露' }, { ownerId: 'alice' }]) {
     await assertFails(signup(alice, key, {}, bad));
   }
@@ -116,7 +119,7 @@ test('one-sided writes, owner transfers and post-deadline edits are blocked', as
   await assertFails(setDoc(entry(alice), { childName: '小星', ownerId: 'alice', note: '', card: card() }));
   await assertSucceeds(signup(alice));
   const old = (await getDoc(publicCard(alice))).data()!;
-  const updated = { ...old, participantName: '小月', updatedAt: serverTimestamp() };
+  const updated = { ...old, updatedAt: serverTimestamp() };
   await assertFails(updateDoc(entry(alice), { note: '试图单独改备注' }));
   await assertFails(deleteDoc(publicCard(alice)));
   await assertFails(deleteDoc(entry(alice)));

@@ -25,7 +25,7 @@ export function route(hash: string): Route {
 }
 
 // 公开入口使用隔离的体验数据。正式链接不降级到本机存储。
-const previewKey = 'sunny_sports_practice_v1';
+const previewKey = 'sunny_sports_practice_v2';
 export function previewBoard(): Board {
   let notify: Observe | undefined;
   const read = (): RegistrationRecord[] => {

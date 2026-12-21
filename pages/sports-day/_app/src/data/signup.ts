@@ -1,8 +1,7 @@
 import {
-  EVENT_CATEGORIES, EVENT_MAP, ROLE_LABELS, VALIDATION_LIMITS,
+  EVENT_CATEGORIES, EVENT_MAP, VALIDATION_LIMITS,
   type RegistrationInput, type RegistrationRecord, type SportsEvent,
 } from './events';
-import type { Companion } from '../utils/localProfile';
 
 export class SignupError extends Error {}
 
@@ -14,34 +13,24 @@ export function cleanText(value: string) {
   return value.replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g, ' ').trim().replace(/\s+/g, ' ');
 }
 
-export function familyName(name: string, companion: Companion) {
-  return name ? name + '一家' + (companion === '全家' ? '' : '（' + companion + '）') : '';
+export function fullName(value: string) {
+  const name = cleanText(value);
+  const format = /^[\p{Script=Han}]+(?:·[\p{Script=Han}]+)*$|^[A-Za-z]+(?:[ '-][A-Za-z]+)+$/u;
+  if (name.length < 2 || name.length > VALIDATION_LIMITS.childNameMax || !format.test(name)
+    || /^(.)\1$|^小.$|爸爸|妈妈|爷爷|奶奶|外公|外婆|姥姥|姥爷|家长|老师|教师|宝宝|宝贝|一家|全家|小名|昵称|备注|父亲|母亲|舅舅|姑姑|姨妈|叔叔|阿姨|哥哥|姐姐|监护人|爹地|妈咪|爸$|妈$/.test(name)) {
+    throw new SignupError('请只填写孩子全名，例如「王明轩」');
+  }
+  return name;
 }
 
 export function normalize(input: RegistrationInput): RegistrationInput {
   const event = EVENT_MAP[input.eventId];
-  const { participantRole: role } = input;
-  const valid = event?.allowRoleChoice ? role === 'teacher' || role === 'parent' : role === event?.defaultRole;
-  if (!event || !valid) throw new SignupError('请重新选择项目和身份。');
-  const childName = cleanText(input.childName);
-  const participantName = cleanText(input.participantName);
-  const note = cleanText(input.note);
-  if (!childName || !participantName) throw new SignupError('请先填写称呼。');
-  if (childName.length > VALIDATION_LIMITS.childNameMax || participantName.length > VALIDATION_LIMITS.participantNameMax) {
-    throw new SignupError('称呼太长了，请用简短的小名。');
-  }
-  if (note.length > VALIDATION_LIMITS.noteMax) throw new SignupError('备注最多 40 个字。');
-  return { eventId: event.id, childName, participantName, participantRole: role, note };
+  if (!event) throw new SignupError('请重新选择项目。');
+  return { eventId: event.id, childName: fullName(input.childName) };
 }
 
 export function rename(record: RegistrationRecord, next: string): RegistrationInput {
-  const name = cleanText(next);
-  const participantName = record.participantRole === 'child'
-    ? name
-    : record.participantName.startsWith(record.childName)
-      ? name + record.participantName.slice(record.childName.length)
-      : record.participantName;
-  return normalize({ ...record, childName: name, participantName });
+  return normalize({ eventId: record.eventId, childName: next });
 }
 
 export function groupByEvent(records: RegistrationRecord[], event: SportsEvent) {
@@ -58,20 +47,16 @@ export function nextSlot(event: SportsEvent, ids: Set<string>, randomId: () => s
 }
 
 export function match(record: RegistrationRecord, term: string) {
-  return [record.participantName, record.childName, record.note, EVENT_MAP[record.eventId].name]
+  return [record.childName, EVENT_MAP[record.eventId].name]
     .some((value) => value.toLocaleLowerCase().includes(term.trim().toLocaleLowerCase()));
 }
 
 export function eventSummary(records: RegistrationRecord[], event: SportsEvent) {
   const list = groupByEvent(records, event);
-  const names = list.map((r) => {
-    const prefix = event.allowRoleChoice ? '【' + ROLE_LABELS[r.participantRole] + '】' : '';
-    return prefix + r.participantName;
-  });
   const count = event.maxSlots === null
     ? '已确认 ' + list.length + ' 人'
     : list.length + '/' + event.maxSlots + ' ' + event.unit;
-  return { names: names.join('、'), count };
+  return { count };
 }
 
 export function formatWeChatSummary(records: RegistrationRecord[]) {
@@ -79,8 +64,8 @@ export function formatWeChatSummary(records: RegistrationRecord[]) {
   for (const category of EVENT_CATEGORIES) {
     lines.push('', '🌱 ' + category.title);
     for (const event of category.events) {
-      const { names, count } = eventSummary(records, event);
-      lines.push(event.name + '  ' + count + '  ' + (names || '（待报名）'));
+      const { count } = eventSummary(records, event);
+      lines.push(event.name + '  ' + count);
     }
   }
   return lines.join('\n');
@@ -96,9 +81,9 @@ export function csv(records: RegistrationRecord[]) {
     timeZone: 'Asia/Shanghai', dateStyle: 'short', timeStyle: 'medium', hour12: false,
   });
   const rows = [
-    ['运动项目', '报名身份', '小名或称呼', '接龙展示', '备注', '报名时间（北京时间）', '更新时间（北京时间）'],
+    ['运动项目', '孩子全名', '报名时间（北京时间）', '更新时间（北京时间）'],
     ...records.map((r) => [
-      EVENT_MAP[r.eventId].name, ROLE_LABELS[r.participantRole], r.childName, r.participantName, r.note,
+      EVENT_MAP[r.eventId].name, r.childName,
       time.format(r.createdAtMs), time.format(r.updatedAtMs),
     ]),
   ];

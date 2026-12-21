@@ -2,11 +2,11 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Check, ChevronRight, LockKeyhole, Trash2 } from 'lucide-react';
 import { explain } from '../board';
 import {
-  EVENT_CATEGORIES, ROLE_LABELS, VALIDATION_LIMITS, type RegistrationInput, type RegistrationRecord, type SportsEvent,
+  EVENT_CATEGORIES, VALIDATION_LIMITS, type RegistrationInput, type RegistrationRecord, type SportsEvent,
 } from '../data/events';
-import { cleanText, familyName, groupByEvent, normalize } from '../data/signup';
-import { companions, type Companion, type Profile } from '../utils/localProfile';
-import { Choice, Companions, CopyButton, ErrorMessage, EventIcon, Expand, Sheet, Spinner } from './Shared';
+import { cleanText, groupByEvent, normalize } from '../data/signup';
+import { type Profile } from '../utils/localProfile';
+import { Progress, CopyButton, ErrorMessage, EventIcon, Expand, Sheet, Spinner } from './Shared';
 
 export type Selection = { event?: SportsEvent; record?: RegistrationRecord; additional?: boolean };
 type Props = Selection & {
@@ -18,36 +18,16 @@ type Props = Selection & {
   admin: boolean;
   profile: Profile;
   close: () => void;
-  save: (input: RegistrationInput, companion?: Companion, record?: RegistrationRecord) => Promise<void>;
+  save: (input: RegistrationInput, record?: RegistrationRecord) => Promise<void>;
   remove: (record: RegistrationRecord) => Promise<void>;
 };
-
-function initialFields(profile: Profile, record?: RegistrationRecord) {
-  const child = record?.childName ?? profile.childName;
-  const companion = record ? companions.find((item) => familyName(record.childName, item) === record.participantName)
-    ?? profile.defaultCompanion : profile.defaultCompanion;
-  const team: Profile['identityMode'] = record ? record.participantRole === 'teacher' ? 'teacher' : 'parent' : profile.identityMode;
-  const titles = {
-    parent: record?.participantRole === 'parent' ? record.participantName :
-      child ? child + (companion === '全家' ? '妈妈' : companion) : '',
-    teacher: record?.participantRole === 'teacher' ? record.participantName : profile.teacherName,
-  };
-  return { child, companion, team, titles, note: record?.note ?? '' };
-}
-type Fields = ReturnType<typeof initialFields>;
 
 export function SignupSheet({ event: preset, record, additional, records, synced, loading, open, preview, admin, profile, close, save, remove }: Props) {
   const formId = useId();
   const nameField = useRef<HTMLInputElement>(null);
   const [event, setEvent] = useState(preset);
-  const [draft, setDraft] = useState(() => initialFields(additional ?
-    { ...profile, childName: '', teacherName: '' } : profile, record));
-  const { child, companion, team, titles, note } = draft;
-  const [missing, setMissing] = useState(false);
-  function update(next: Partial<Fields>) {
-    setDraft((last) => ({ ...last, ...next }));
-    if ('child' in next || next.titles || next.team) setMissing(false);
-  }
+  const [child, setChild] = useState(record?.childName ?? (additional ? '' : profile.childName));
+  const [fieldError, setFieldError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -64,7 +44,7 @@ export function SignupSheet({ event: preset, record, additional, records, synced
 
   if (!event) {
     return <Sheet title="选个项目报名" close={close} locked={false} kind="picker"
-      caption={open || loading || !synced ? '点选项目，下一步填写称呼' : '本次报名已截止'}>
+      caption={open || loading || !synced ? '点选项目，填写孩子全名' : '本次报名已截止'}>
       <div className="picker">
         {EVENT_CATEGORIES.map((group) => <section key={group.id} className={'pick-group ' + group.id}>
           <h3>{group.title}</h3>
@@ -79,7 +59,7 @@ export function SignupSheet({ event: preset, record, additional, records, synced
               return <button type="button" key={item.id} className={'picker-item' + (mine ? ' enrolled' : '')} disabled={disabled}
                 onClick={() => setEvent(item)}>
                 <EventIcon id={item.id} />
-                <span>{item.name}</span>
+                <span>{item.name}<Progress name={item.name} count={enrolled.length} max={item.maxSlots} /></span>
                 <small>{availability}</small>
                 {!disabled && <ChevronRight />}
               </button>;
@@ -93,59 +73,50 @@ export function SignupSheet({ event: preset, record, additional, records, synced
   const remaining = event.maxSlots === null ? null : Math.max(0, event.maxSlots - list.length);
   const full = synced && !record && remaining === 0;
   const closed = synced && !open && !admin;
-  const role = event.allowRoleChoice ? team : event.defaultRole;
   const name = cleanText(child);
-  const participant = event.allowRoleChoice ? cleanText(titles[team]) :
-    event.isFamilyEvent ? familyName(name, companion) : name;
-  const input: RegistrationInput = {
-    eventId: event.id,
-    childName: event.allowRoleChoice ? (team === 'parent' && name ? name : participant.slice(0, 20)) : name,
-    participantName: participant, participantRole: role, note: cleanText(note),
-  };
-  const duplicate = participant && list.find((other) => other.id !== record?.id &&
-    (other.participantName === participant || (event.isFamilyEvent && other.participantName.startsWith(name + '一家'))));
-  // 网络较慢时，家长可能在本机历史报名同步之前就打开了表单。
-  const already = !record && !admin && list.some((row) => row.mine && (!additional ||
-    row.participantName === participant || (event.isFamilyEvent && row.childName === name)));
-  const title = (record ? '修改报名' : admin ? '补录报名' : preview ? '试填' : additional ? '家人报名' : '报名') + ' · ' + event.name;
+  const input = { eventId: event.id, childName: name };
+  const already = !admin && list.some((row) => row.id !== record?.id && row.mine &&
+    ((!record && !additional) || row.childName === name));
+  const title = (record ? '修改报名' : admin ? '补录报名' : preview ? '试填' : additional ? '另一个孩子' : '报名') + ' · ' + event.name;
   const caption = loading ? '正在核实名额，可以先填写' :
-    already ? additional ? '这个称呼已经报过了，请填写另一位家人的称呼' : '这项已报好，可在「我的报名」中修改' :
+    already ? additional || record ? '这个孩子已报名，请勿重复提交' : '这项已报好，可在「我的报名」中修改' :
     !synced ? '暂时无法连接，可将信息私发老师确认' :
     preview ? '仅供试填，不会进入班级名单' :
     closed ? '报名已截止，请联系老师' :
     remaining === null ? '全班参加 · 已有 ' + list.length + ' 人确认' :
     full ? '名额刚刚报满了，看看其他项目吧' :
-    record ? '修改后将同步更新班级接龙' :
+    record ? '保存后将更新报名姓名' :
     event.isFamilyEvent ? '还可报名 ' + remaining + ' 组家庭' : '还可报名 ' + remaining + ' 人';
 
   function back() {
     setError(undefined);
-    setMissing(false);
+    setFieldError(undefined);
     setManual(false);
     setConfirm(false);
     setEvent(undefined);
   }
-  const manualText = ['运动会报名申请（待老师确认）', event.name + ' · ' + ROLE_LABELS[role], participant,
-    input.note && '备注 ' + input.note].filter(Boolean).join('\n');
+  const manualText = ['运动会报名申请（待老师确认）', event.name, name].join('\n');
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!event || busy || closed || full || already || confirm || loading) return;
     setError(undefined);
-    if (!participant) {
-      setMissing(true);
+    let clean: RegistrationInput;
+    try {
+      clean = normalize(input);
+    } catch (reason) {
+      setFieldError(name ? explain(reason) : '请填写孩子全名');
       nameField.current?.focus({ preventScroll: true });
       return;
     }
     try {
-      const clean = normalize(input);
       if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
       if (!synced) {
         setManual(true);
         return;
       }
       setBusy(true);
-      await save(clean, event.isFamilyEvent ? companion : undefined, record);
+      await save(clean, record);
       close();
     } catch (reason) {
       setError(explain(reason));
@@ -171,12 +142,12 @@ export function SignupSheet({ event: preset, record, additional, records, synced
   return <Sheet title={title} caption={caption} close={close} locked={busy && !slow}
     back={preset || busy ? undefined : back}
     footer={confirm ? <div className="confirm">
-      <p>确定取消「{record?.participantName}」的报名并释放名额吗？</p>
+      <p>确定取消「{record?.childName}」的报名并释放名额吗？</p>
       <div className="actions">
         <button type="button" className="soft" disabled={busy} onClick={() => setConfirm(false)}>再想想</button>
         <button type="button" className="danger" disabled={busy || !synced} onClick={cancel}>{busy ? '正在取消…' : '确认取消报名'}</button>
       </div>
-    </div> : manual && !synced && !loading && participant ?
+    </div> : manual && !synced && !loading && name ?
       <CopyButton text={manualText} label="复制报名信息" className="primary wide" /> :
       <button className="primary wide" form={formId} type="submit"
         disabled={busy || closed || loading || full || already || (Boolean(record) && !synced)}>
@@ -188,46 +159,22 @@ export function SignupSheet({ event: preset, record, additional, records, synced
     }>
     <form id={formId} noValidate onSubmit={submit}>
       <fieldset className="form-stack" disabled={busy || closed}>
-        {event.allowRoleChoice ? <>
-          <Choice label="选择参赛阵营" options={[['parent', '家长队'], ['teacher', '教师队']]}
-            value={team} onChange={(team) => update({ team })} />
-          <label>
-            {team === 'teacher' ? '老师称呼' : '家长称呼'}
-            {missing && <small role="alert" className="field-error">请填写称呼</small>}
-            <input ref={nameField} name="participant" required aria-invalid={missing || undefined} value={titles[team]} maxLength={VALIDATION_LIMITS.participantNameMax}
-              enterKeyHint="done" autoComplete="off" placeholder={team === 'teacher' ? '例如 王老师' : '例如 乐乐爸爸'}
-              onChange={(e) => update({ titles: { ...titles, [team]: e.target.value } })} />
-          </label>
-          <Expand show={team === 'parent' && Boolean(name)}>
-            <div className="quick">{['妈妈', '爸爸', '爷爷', '奶奶'].map((relation) =>
-              <button key={relation} type="button" onClick={() => update({ titles: { ...titles, parent: name + relation } })}>{name}{relation}</button>)}</div>
-          </Expand>
-        </> : <label>
-          宝贝小名
-          {missing && <small role="alert" className="field-error">请填写宝贝小名</small>}
-          <input ref={nameField} name="childName" required aria-invalid={missing || undefined} value={child} maxLength={VALIDATION_LIMITS.childNameMax}
-            enterKeyHint="done" autoComplete="off" placeholder="例如 乐乐" onChange={(e) => update({ child: e.target.value })} />
-        </label>}
-        {event.isFamilyEvent && <div>
-          <Companions value={companion} onChange={(companion) => update({ companion })} />
-          <p className="help">{name ? '名单上显示为「' + participant + '」' : '请选择陪同宝贝参加的家人'}</p>
-        </div>}
-        <label>备注 <small>选填 · 仅本人和管理员可见</small>
-          <input value={note} maxLength={VALIDATION_LIMITS.noteMax} onChange={(e) => update({ note: e.target.value })}
-            placeholder="例如 可帮忙搬道具" enterKeyHint="done" autoComplete="off" />
+        <Progress name={event.name} count={list.length} max={event.maxSlots} />
+        <label>孩子全名
+          {fieldError && <small role="alert" className="field-error">{fieldError}</small>}
+          <input ref={nameField} name="childName" required aria-label="孩子全名" aria-invalid={Boolean(fieldError) || undefined} value={child}
+            maxLength={VALIDATION_LIMITS.childNameMax} enterKeyHint="done" autoComplete="off" placeholder="请输入孩子的真实姓名"
+            onChange={(e) => { setChild(e.target.value); setFieldError(undefined); setError(undefined); setManual(false); }} />
         </label>
-        <Expand show={Boolean(duplicate)}>
-          <p className="warning">名单里已有「{duplicate && duplicate.participantName}」，请核对是否重复报名。重名时可加一个区分字。</p>
-        </Expand>
         {!preview && !admin && <p className="privacy"><LockKeyhole />
-          <span>请用小名，勿填电话和住址。称呼在班级接龙中可见，本机会记住称呼。报名表存于香港。</span>
+          <span>仅家长报名。全名仅本人和管理员可见，本机会记住姓名。数据存于香港。</span>
         </p>}
         <ErrorMessage message={error} />
         <Expand show={busy && slow}>
           <p className="warning" role="status">正在等待服务器确认，请勿重复提交。若先关闭窗口，请稍后在「{admin ? '报名管理' : '我的报名'}」核对结果。</p>
         </Expand>
 
-        <Expand show={!synced && manual && Boolean(participant)}>
+        <Expand show={!synced && manual && Boolean(name)}>
           <div className="manual">
             <p>尚未报名。请私发老师，等老师回复确认。</p>
             <pre>{manualText}</pre>

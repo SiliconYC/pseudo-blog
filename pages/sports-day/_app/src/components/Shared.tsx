@@ -3,7 +3,6 @@ import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/
 import { ArrowLeft, Check, Copy, LoaderCircle, X } from 'lucide-react';
 import { useSheetViewport } from '../viewport';
 import { copyText } from '../data/signup';
-import { companions, type Companion } from '../utils/localProfile';
 import type { EventId } from '../data/events';
 
 // 两行五列的绘本图集。栏目排序改变时仍按项目编号取图。
@@ -188,12 +187,6 @@ export function Choice<T extends string>({ options, value, onChange, label }: {
   </div>;
 }
 
-export function Companions({ value, onChange }: { value: Companion; onChange: (value: Companion) => void }) {
-  return <div>
-    <p className="field-title">陪同家人</p>
-    <Choice options={companions.map((name) => [name, name] as const)} value={value} label="陪同家人" onChange={onChange} />
-  </div>;
-}
 
 export function CopyButton({ text, label, className = 'primary' }: { text: string; label: string; className?: string }) {
   const [result, setResult] = useState<'ok' | 'manual'>();
@@ -217,4 +210,12 @@ export function Spinner() {
 
 export function ErrorMessage({ message }: { message?: string }) {
   return <Expand show={Boolean(message)}><p className="error" role="alert">{message}</p></Expand>;
+}
+
+export function Progress({ count, max, name }: { count: number; max: number | null; name: string }) {
+  if (!max || max <= 1 || count < 1 || count >= max) return null;
+  return <span className="seat-progress" role="progressbar" aria-label={name + '报名进度'}
+    aria-valuenow={count} aria-valuemin={0} aria-valuemax={max}>
+    <motion.span initial={{ scaleX: 0 }} animate={{ scaleX: count / max }} transition={{ duration: .38, ease: 'easeOut' }} />
+  </span>;
 }

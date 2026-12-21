@@ -6,7 +6,7 @@ import { useBoard } from './useBoard';
 import { usePageControls } from './viewport';
 import { EVENT_MAP, type RegistrationInput, type RegistrationRecord } from './data/events';
 import { rename, SignupError } from './data/signup';
-import { blankProfile, loadProfile, profileKey, saveProfile, type Companion, type Profile } from './utils/localProfile';
+import { blankProfile, loadProfile, profileKey, saveProfile, type Profile } from './utils/localProfile';
 import { Events, Hero, type Filter, type PickEvent } from './components/Events';
 import { adminHref, Mine, Summary } from './components/Records';
 import { SignupSheet, type Selection } from './components/SignupSheet';
@@ -49,7 +49,7 @@ export default function App({ route }: { route: Route }) {
   const model = useBoard(route);
   const { records, open, synced, board, loading } = model;
   const mine = records.filter((r) => r.mine);
-  const activeName = profile.identityMode === 'teacher' ? profile.teacherName : profile.childName;
+  const activeName = profile.childName;
 
   useEffect(() => {
     document.title = '阳光田园亲子运动会 · ' + (admin ? '报名管理' : tab === 'events' ? '报名接龙' : tab === 'mine' ? '我的报名' : '接龙汇总');
@@ -97,7 +97,7 @@ export default function App({ route }: { route: Route }) {
     setProfile(next);
     return saveProfile(key, next);
   }
-  async function submit(input: RegistrationInput, companion?: Companion, record?: RegistrationRecord) {
+  async function submit(input: RegistrationInput, record?: RegistrationRecord) {
     const event = EVENT_MAP[input.eventId];
     if (record) {
       await ready().change([{ record, input }]);
@@ -107,21 +107,12 @@ export default function App({ route }: { route: Route }) {
     await ready().create(input);
     let remembered = true;
     if (!admin && !selection?.additional) {
-      const next = { ...profile };
-      if (input.participantRole === 'teacher') {
-        next.identityMode = 'teacher';
-        next.teacherName = input.participantName;
-      } else {
-        next.identityMode = 'parent';
-        if (!event.allowRoleChoice) next.childName = input.childName;
-        if (companion) next.defaultCompanion = companion;
-      }
-      remembered = store(next);
+      remembered = store({ childName: input.childName });
     }
     const result = preview ? '已保存试填，未正式报名' : admin ? '已补录 · ' + event.name : '报名成功';
     setToast({
       message: result + (remembered ? '' : '，名片未保存在本机'),
-      detail: admin ? undefined : input.participantName + ' · ' + event.name,
+      detail: admin ? undefined : input.childName + ' · ' + event.name,
     });
   }
   async function remove(record: RegistrationRecord) {
@@ -173,7 +164,7 @@ export default function App({ route }: { route: Route }) {
             profile={profile} onPick={pick} onRemove={remove} go={() => select('events')}
             saveProfile={(next, renamed) => {
               const saved = store(next);
-              const message = saved ? next.teacherName || next.childName ? '名片已保存在本机' : '已清除名片，不影响报名' : '浏览器未允许保存名片';
+              const message = saved ? next.childName ? '名片已保存在本机' : '已清除名片，不影响报名' : '浏览器未允许保存名片';
               setToast({ message: renamed ? '已同步修改 ' + renamed + ' 项报名，' + message : message });
             }}
             rename={async (items, next) => {
@@ -192,13 +183,13 @@ export default function App({ route }: { route: Route }) {
       {help && <Sheet key="help" title="报名须知" kind="info" locked={false} close={() => setHelp(false)}>
         <div className="help-content">
           <h3>怎样参加？</h3>
-          <p>点「选项目报名」或直接点列表里的项目。填写小名后点「确认报名」，看到「报名成功」就报好了。可以报多个项目。</p>
+          <p>点「选项目报名」或直接点列表里的项目。请家长填写孩子全名后点「确认报名」，看到「报名成功」就报好了。可以报多个项目。</p>
           <h3>怎样修改或取消？</h3>
-          <p>用原来的手机和浏览器打开同一链接，在「我的报名」里修改或取消。想给其他家人报同一项，也可以在那里选「为其他家人报名」。换设备后可按称呼查找，再联系老师修改。</p>
+          <p>用原来的手机和浏览器打开同一链接，在「我的报名」里修改或取消。想给另一个孩子报同一项，也可以在那里选「为另一个孩子报名」。换设备后请联系老师核对。</p>
           <h3>谁能看到报名信息？</h3>
-          <p>班级链接里会展示接龙称呼，备注仅本人和管理员可见。请由监护人填写小名，不留电话或住址。报名表存于香港。</p>
+          <p>班级汇总只显示人数。孩子全名仅报名本人和管理员可见，存于香港。</p>
           <h3>一直连不上怎么办？</h3>
-          <p>可以把小名和项目私发老师，等回复确认。试填或生成文字都不会占用名额。</p>
+          <p>可以把孩子全名和项目私发老师，等回复确认。试填或生成文字都不会占用名额。</p>
         </div>
       </Sheet>}
       {selection && <SignupSheet {...selection} {...state} admin={admin} profile={profile}

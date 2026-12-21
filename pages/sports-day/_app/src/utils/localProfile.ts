@@ -1,32 +1,14 @@
-export const companions = ['妈妈', '爸爸', '全家', '爷爷', '奶奶'] as const;
-export type Companion = (typeof companions)[number];
-export interface Profile {
-  childName: string;
-  teacherName: string;
-  defaultCompanion: Companion;
-  identityMode: 'parent' | 'teacher';
-}
-
-export const blankProfile: Profile = {
-  childName: '', teacherName: '', defaultCompanion: '妈妈', identityMode: 'parent',
-};
+export interface Profile { childName: string }
+export const blankProfile: Profile = { childName: '' };
 
 export function profileKey(board?: string) {
-  return 'sunny_sports_card_v3_' + (board ?? 'practice');
+  return 'sunny_sports_card_v4_' + (board ?? 'practice');
 }
 
 export function loadProfile(key: string): Profile {
   try {
-    const raw = localStorage.getItem(key) ?? localStorage.getItem('kindergarten_sports_profile_v2');
-    const data = raw ? JSON.parse(raw) : {};
-    return {
-      childName: typeof data.childName === 'string'
-        ? data.childName.slice(0, 20)
-        : (localStorage.getItem('kindergarten_sports_child_name_v1') ?? '').slice(0, 20),
-      teacherName: typeof data.teacherName === 'string' ? data.teacherName.slice(0, 32) : '',
-      defaultCompanion: companions.includes(data.defaultCompanion) ? data.defaultCompanion : '妈妈',
-      identityMode: data.identityMode === 'teacher' ? 'teacher' : 'parent',
-    };
+    const name = JSON.parse(localStorage.getItem(key) ?? '{}').childName;
+    return typeof name === 'string' ? { childName: name } : blankProfile;
   } catch {
     return blankProfile;
   }

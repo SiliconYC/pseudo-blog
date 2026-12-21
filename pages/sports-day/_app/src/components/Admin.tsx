@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { DoorOpen, Download, LockKeyhole, Plus, RefreshCw, ShieldCheck } from 'lucide-react';
-import { ALL_EVENTS, EVENT_MAP, ROLE_LABELS, type EventId } from '../data/events';
+import { Progress } from './Shared';
+import { ALL_EVENTS, EVENT_MAP, type EventId } from '../data/events';
 import { downloadCsv, formatWeChatSummary, groupByEvent, match } from '../data/signup';
 import { explain } from '../board';
 import type { ModelState } from '../useBoard';
@@ -87,8 +88,7 @@ export function Admin({ model, onPick }: { model: ModelState; onPick: PickEvent 
           const group = groupByEvent(records, item);
           return <button key={item.id} aria-pressed={event === item.id} onClick={() => setEvent(event === item.id ? '' : item.id)}>
             <span><EventIcon id={item.id} />{item.name}</span><b><Count value={group.length} /> {item.maxSlots ? '/ ' + item.maxSlots : '人'}</b>
-            {item.allowRoleChoice && <small>{(['teacher', 'parent'] as const).map((role) =>
-              ROLE_LABELS[role] + ' ' + group.filter((r) => r.participantRole === role).length).join(' · ')}</small>}
+            <Progress name={item.name} count={group.length} max={item.maxSlots} />
           </button>;
         })}
       </div>
@@ -101,8 +101,8 @@ export function Admin({ model, onPick }: { model: ModelState; onPick: PickEvent 
           <button className="primary" disabled={!synced || !list.length} onClick={() => downloadCsv(list)}><Download />导出 CSV</button>
         </div>
       </div>
-      <p className="desc">选择上方项目可筛选和补录。导出仅包含当前筛选结果，含私人备注，请妥善保管。</p>
-      <SearchField value={term} change={setTerm} hint="搜索项目、小名、接龙称呼或备注" />
+      <p className="desc">选择上方项目可筛选和补录。导出仅包含当前筛选结果，含孩子全名，请妥善保管。</p>
+      <SearchField value={term} change={setTerm} hint="搜索项目或孩子全名" />
       <Records records={list} editable={synced} admin onPick={onPick} />
       {!list.length && <p className="empty">暂无符合条件的报名</p>}
     </section>

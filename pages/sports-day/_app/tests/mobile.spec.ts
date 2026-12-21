@@ -55,40 +55,45 @@ test('first screen starts signup, changes project, submits and opens the saved r
   await start.click();
   await expect(page.locator('dialog .picker-item')).toHaveCount(10);
   await page.locator('dialog .picker-item').filter({ hasText: '爬爬乐' }).click();
-  await page.getByLabel('宝贝小名').fill('星星');
+  await page.getByLabel('孩子全名').fill('王星星');
   await button(page, '重选项目').click();
   await page.locator('dialog .picker-item').filter({ hasText: '扁担接力赛' }).click();
-  await expect(page.getByLabel('宝贝小名')).toHaveValue('星星');
-  await button(page, '爸爸').click();
+  await expect(page.getByLabel('孩子全名')).toHaveValue('王星星');
   await button(page, '确认报名').click();
-  await expect(page.locator('.toast')).toContainText('星星一家（爸爸）');
+  await expect(page.locator('.toast')).toContainText('王星星');
   await button(page, '查看报名').click();
-  await expect(page.locator('.records').first()).toContainText('星星一家（爸爸）');
+  await expect(page.locator('.records').first()).toContainText('王星星');
   await expect(button(page, '修改 扁担接力赛 报名')).toBeInViewport();
 });
 
 test('empty or whitespace-only names prompt next to the focused field and never create a record', async ({ page }) => {
   await page.getByRole('button', { name: /爬爬乐.*报名$/ }).tap();
-  const field = page.getByLabel('宝贝小名');
+  const field = page.getByLabel('孩子全名');
   for (const text of ['', '   ']) {
     await field.fill(text);
     await button(page, '确认报名').tap();
     await expect(field).toBeFocused();
     await expect(field).toHaveAttribute('aria-invalid', 'true');
-    await expect(page.getByRole('alert')).toHaveText('请填写宝贝小名');
+    await expect(page.getByRole('alert')).toHaveText('请填写孩子全名');
     await expect(page.locator('.hero-stats b').first()).toHaveText('0');
   }
-  await field.fill('小米');
+  for (const text of ['乐乐', '小明', '张小明妈妈', '张老师', '王星（晚到）']) {
+    await field.fill(text);
+    await button(page, '确认报名').tap();
+    await expect(field).toBeFocused();
+    await expect(page.getByRole('alert')).toContainText('请只填写孩子全名');
+  }
+  await field.fill('王小米');
   await expect(page.getByRole('alert')).toHaveCount(0);
   await button(page, '确认报名').tap();
-  await expect(page.locator('.my-name')).toHaveText('小米');
+  await expect(page.locator('.my-name')).toHaveText('王小米');
 });
 
 test('signed rows and picker options are disabled while editing remains in my records', async ({ page }) => {
   const row = page.locator('.signup').filter({ hasText: '爬爬乐' });
   await row.tap();
-  await page.getByLabel('宝贝小名').fill('小米');
-  await page.getByLabel(/备注/).fill('仅此一项');
+  await page.getByLabel('孩子全名').fill('王小米');
+  await expect(page.locator('dialog input')).toHaveCount(1);
   await button(page, '确认报名').tap();
   await expect(page.locator('dialog')).toHaveCount(0);
   await expect(row).toContainText('已报名');
@@ -101,43 +106,47 @@ test('signed rows and picker options are disabled while editing remains in my re
   await expect(enrolled).toContainText('已报名');
   await expect(enrolled).toBeDisabled();
   await picker.filter({ hasText: '剥玉米' }).tap();
-  await expect(page.getByLabel(/备注/)).toHaveValue('');
+  await expect(page.locator('dialog input')).toHaveCount(1);
   await button(page, '关闭弹窗').tap();
   await expect(page.locator('dialog')).toHaveCount(0);
   await page.locator('nav button').nth(1).tap();
   await button(page, '修改 爬爬乐 报名').tap();
   const sheet = page.getByRole('dialog');
-  await expect(sheet.getByLabel(/备注/)).toHaveValue('仅此一项');
-  await sheet.getByLabel('宝贝小名').fill('小米粒');
+  await expect(page.locator('dialog input')).toHaveCount(1);
+  await sheet.getByLabel('孩子全名').fill('王小米粒');
   await button(page, '保存修改').tap();
   await expect(page.locator('dialog')).toHaveCount(0);
   await expect(page.locator('.records li')).toHaveCount(1);
-  await expect(page.locator('.records li')).toContainText('小米粒');
+  await expect(page.locator('.records li')).toContainText('王小米粒');
 });
 
-test('partial capacity still disables repeat signup, family seats need a different nickname', async ({ page }) => {
+test('partial capacity still disables repeat signup, family seats need a different full name', async ({ page }) => {
   await button(page, '选项目报名').tap();
   await page.locator('.picker-item').filter({ hasText: '剥玉米' }).tap();
-  await page.getByLabel('宝贝小名').fill('秋秋');
+  await page.getByLabel('孩子全名').fill('王秋秋');
   await button(page, '确认报名').tap();
   await expect(page.locator('dialog')).toHaveCount(0);
-  await expect(page.locator('.signup').filter({ hasText: '剥玉米' })).toBeDisabled();
+  const corn = page.locator('.signup').filter({ hasText: '剥玉米' });
+  await expect(corn).toBeDisabled();
+  await expect(corn.locator('.seat-progress')).toHaveAttribute('aria-valuenow', '1');
+  await expect(corn.locator('.seat-progress')).toHaveAttribute('aria-valuemax', '5');
+  await expect(page.locator('.catalog .seat-progress')).toHaveCount(1);
   await button(page, '选项目报名').tap();
   await expect(page.locator('.picker-item').filter({ hasText: '剥玉米' })).toBeDisabled();
   await button(page, '关闭弹窗').tap();
   await expect(page.locator('dialog')).toHaveCount(0);
   await page.locator('nav button').nth(1).tap();
-  await button(page, '为其他家人报名').tap();
+  await button(page, '为另一个孩子报名').tap();
   await page.locator('.other-family .soft').tap();
-  const field = page.getByRole('dialog').getByLabel('宝贝小名');
+  const field = page.getByRole('dialog').getByLabel('孩子全名');
   await expect(field).toHaveValue('');
-  await field.fill('秋秋');
+  await field.fill('王秋秋');
   await expect(button(page, '已报名')).toBeDisabled();
-  await field.fill('麦麦');
+  await field.fill('王麦麦');
   await button(page, '确认报名').tap();
   await expect(page.locator('dialog')).toHaveCount(0);
   await expect(page.locator('.records li')).toHaveCount(2);
-  await expect(page.locator('.card-panel input')).toHaveValue('秋秋');
+  await expect(page.locator('.card-panel input')).toHaveValue('王秋秋');
 });
 
 test('all ten illustrations are distinct and category height interpolates in both directions', async ({ page }) => {
@@ -169,25 +178,25 @@ test('all ten illustrations are distinct and category height interpolates in bot
 
 test('keyboard with visual-only resize and pan keeps the active field and submit in view', async ({ page }) => {
   await page.getByText('剥玉米', { exact: true }).first().click();
-  const field = page.getByLabel('宝贝小名');
-  await field.fill('小满');
+  const field = page.getByLabel('孩子全名');
+  await field.fill('王小满');
   for (const [height, top] of [[428, 0], [323, 0], [287, 97], [316, 158]]) {
     await viewport(page, height, top);
     await visibleControls(page);
   }
-  await page.getByLabel(/备注/).fill('一起参加');
+  await expect(page.locator('dialog input')).toHaveCount(1);
   await visibleControls(page);
   await viewport(page, 667, 0);
   await visibleControls(page);
   await button(page, '确认报名').click();
-  await expect(page.locator('.my-name')).toContainText('小满');
+  await expect(page.locator('.my-name')).toContainText('王小满');
 });
 
 test('one touch submits while the keyboard still covers the lower half of the layout', async ({ page }) => {
   await page.getByRole('button', { name: /爬爬乐.*报名$/ }).tap();
-  const field = page.getByLabel('宝贝小名');
+  const field = page.getByLabel('孩子全名');
   await field.tap();
-  await field.fill('果果');
+  await field.fill('王果果');
   await viewport(page, 323, 0);
   await visibleControls(page);
   await expect(field).toBeFocused();
@@ -195,20 +204,20 @@ test('one touch submits while the keyboard still covers the lower half of the la
   await viewport(page, 667, 0);
   await expect(page.locator('.toast')).toContainText('报名成功');
   await expect(page.locator('dialog')).toHaveCount(0);
-  await expect(page.locator('.my-name')).toHaveText('果果');
+  await expect(page.locator('.my-name')).toHaveText('王果果');
   await expect(page.locator('.hero-stats b').first()).toHaveText('1');
 });
 
-test('landscape keyboard leaves space for the name, optional note and action', async ({ page }) => {
+test('landscape keyboard leaves space for the name and action', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await button(page, '选项目报名').tap();
   await page.locator('.picker-item').filter({ hasText: '剥玉米' }).tap();
-  await page.getByLabel('宝贝小名').fill('贝贝');
+  await page.getByLabel('孩子全名').fill('王贝贝');
   for (const height of [208, 154, 128]) {
     await viewport(page, height, 116);
     await visibleControls(page);
   }
-  await page.getByLabel(/备注/).fill('和家人一起来');
+  await expect(page.locator('dialog input')).toHaveCount(1);
   await visibleControls(page);
   await viewport(page, 390, 0);
   await button(page, '确认报名').tap();
@@ -259,8 +268,8 @@ test('tapping back before the exit animation finishes cannot shift the entire ca
 
 test('bottom navigation returns when the soft keyboard closes even if the input stays focused', async ({ page }) => {
   await button(page, '我的报名').tap();
-  const field = page.getByLabel('宝贝小名');
-  await field.fill('豆豆');
+  const field = page.getByLabel('孩子全名');
+  await field.fill('王豆豆');
   await viewport(page, 320, 0);
   await expect(page.locator('nav')).toHaveCSS('opacity', '0');
   await viewport(page, 667, 0);
@@ -278,7 +287,7 @@ test('layout resizing keyboard, touch-sized project rows and closing return to t
   expect(area.width).toBeGreaterThan(274);
   expect(area.height).toBeGreaterThan(64);
   await item.click({ position: { x: 24, y: 30 } });
-  await page.getByLabel('家长称呼').fill('小满爸爸');
+  await page.getByLabel('孩子全名').fill('王小满');
   await page.setViewportSize({ width: 375, height: 305 });
   await visibleControls(page);
   await page.setViewportSize({ width: 375, height: 667 });
@@ -292,8 +301,8 @@ test('only editable fields show a focus ring on touch, keyboard and after return
   await opener.focus();
   await expect(opener).toHaveCSS('outline-style', 'none');
   await opener.click();
-  const field = page.getByLabel('宝贝小名');
-  await field.fill('豆豆');
+  const field = page.getByLabel('孩子全名');
+  await field.fill('王豆豆');
   await expect(field).not.toHaveCSS('box-shadow', 'none');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');

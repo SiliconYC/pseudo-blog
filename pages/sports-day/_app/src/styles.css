@@ -147,8 +147,6 @@ input:focus:not([readonly]), textarea:focus:not([readonly]) { outline: none; bac
 .choices button { position: relative; isolation: isolate; flex: 1; min-height: 43px; border-radius: 12px; background: transparent; font-size: 14px; color: var(--muted); }
 .choices button[aria-pressed="true"] { color: var(--leaf-deep); }
 .choices button i { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: #fff; box-shadow: 0 2px 7px #385d371c; }
-.quick { display: flex; flex-wrap: wrap; gap: 7px; }
-.quick button { padding: 7px 10px; color: var(--leaf-deep); font-size: 13px; background: #f0f5e9; border-radius: 15px; overflow-wrap: anywhere; }
 .empty { text-align: center; padding: 24px 0 6px; color: var(--muted); font-size: 15px; }
 .empty img { width: 114px; margin: 0 auto 14px; }
 .empty button, .warning button { margin-top: 12px; }
@@ -156,7 +154,6 @@ input:focus:not([readonly]), textarea:focus:not([readonly]) { outline: none; bac
 .records li + li { border-top: 1px dashed var(--border); }
 .record { padding: 18px 0; overflow-wrap: anywhere; }
 .record p { font-size: 14px; margin-top: 6px; }
-.remark { color: var(--muted); }
 .record-actions, .actions, .toolbar { display: flex; align-items: center; gap: 9px; }
 .record-actions { gap: 8px; flex: none; }
 .record-actions .icon-button { width: auto; border-radius: 13px; font-size: 13px; gap: 5px; padding: 0 11px; white-space: nowrap; }

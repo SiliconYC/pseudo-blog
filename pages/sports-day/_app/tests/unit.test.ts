@@ -1,12 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ALL_EVENTS, EVENT_MAP, type RegistrationRecord } from '../src/data/events';
-import { csv, familyName, formatWeChatSummary, nextSlot, normalize, rename } from '../src/data/signup';
+import { csv, formatWeChatSummary, nextSlot, normalize, rename } from '../src/data/signup';
 import { route } from '../src/board';
 
 const testRecord: RegistrationRecord = {
-  id: 'family_corn-1', mine: true, participantName: '小星一家（爸爸）', childName: '小星',
-  participantRole: 'family', eventId: 'family_corn', note: '测试备注', createdAtMs: 1000, updatedAtMs: 2000, version: '1',
+  id: 'family_corn-1', mine: true, childName: '王小星', eventId: 'family_corn', createdAtMs: 1000, updatedAtMs: 2000, version: '1',
 };
 
 test('all capped events have distinct, reusable seats; the whole-class event stays unlimited', () => {
@@ -26,34 +25,27 @@ test('all capped events have distinct, reusable seats; the whole-class event sta
   }
 });
 
-test('group summaries keep names, roles and event counts, excluding private notes', () => {
-  const text = formatWeChatSummary([testRecord, {
-    ...testRecord, eventId: 'pk_snake', participantName: '示例老师', participantRole: 'teacher',
-  }]);
-  assert.match(text, /小星一家（爸爸）/);
-  assert.match(text, /【教师队】示例老师/);
-  assert.doesNotMatch(text, /测试备注/);
+test('group summaries show totals without names', () => {
+  const text = formatWeChatSummary([testRecord]);
+  assert.match(text, /剥玉米  1\/5/);
+  assert.doesNotMatch(text, /王小星/);
   for (const event of ALL_EVENTS) assert.ok(text.includes(event.name));
 });
 
-test('validates names, roles, limits and removes untrusted extra fields', () => {
-  assert.throws(() => normalize({ ...testRecord, childName: ' \t ' }), /称呼/);
-  assert.throws(() => normalize({ ...testRecord, note: 'a'.repeat(41) }), /备注/);
-  assert.throws(() => normalize({ ...testRecord, participantRole: 'teacher' }), /身份/);
-  const clean = normalize({ ...testRecord, note: ' \r  试  试\n 一下 ' });
-  assert.equal(clean.note, '试 试 一下');
-  assert.equal('mine' in clean, false);
+test('rejects nicknames, titles, relation, extra text and phone numbers', () => {
+  for (const childName of [' ', '张', '星星', '李老师', '张三爸爸', '小星妈', '王星（迟到）', '13800000000', '王'.repeat(21)]) {
+    assert.throws(() => normalize({ ...testRecord, childName }), /全名/);
+  }
+  assert.deepEqual(normalize(testRecord), { eventId: 'family_corn', childName: '王小星' });
 });
 
-test('renames leave custom parent titles and family companions intact', () => {
-  assert.equal(rename(testRecord, '小月').participantName, familyName('小月', '爸爸'));
-  assert.equal(familyName('小星', '全家'), '小星一家');
-  assert.equal(rename({ ...testRecord, eventId: 'pk_tug', participantRole: 'parent', participantName: '小熊爸爸' }, '小月').participantName, '小熊爸爸');
-  assert.equal(rename({ ...testRecord, eventId: 'pk_tug', participantRole: 'parent', participantName: '小星爸爸' }, '小月').participantName, '小月爸爸');
+test('renames only set the child name', () => {
+  for (const childName of ['张明', '李婷婷', '欧阳小月', '阿依·米尔', 'Ada Lee'])
+    assert.deepEqual(rename(testRecord, childName), { eventId: 'family_corn', childName });
 });
 
 test('CSV contains private details, quotes cells and neutralizes spreadsheet formulas', () => {
-  const text = csv([{ ...testRecord, note: ' =SUM("1",2)' }]);
+  const text = csv([{ ...testRecord, childName: ' =SUM("1",2)' }]);
   assert.ok(text.startsWith('\ufeff'));
   assert.ok(text.includes(EVENT_MAP.family_corn.name));
   assert.ok(text.includes('"\u0027 =SUM(""1"",2)"'));

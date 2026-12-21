@@ -12,8 +12,6 @@ export type EventId =
 
 export type CategoryId = 'relay' | 'kids_tug' | 'family' | 'pk';
 
-export type ParticipantRole = 'child' | 'family' | 'parent' | 'teacher';
-
 export interface SportsEvent {
   id: EventId;
   categoryId: CategoryId;
@@ -21,8 +19,6 @@ export interface SportsEvent {
   subtitle: string;
   maxSlots: number | null; // null means unlimited (全班参与)
   unit: string;
-  defaultRole: ParticipantRole;
-  allowRoleChoice?: boolean;
   isFamilyEvent?: boolean;
 }
 
@@ -42,24 +38,15 @@ export interface RegistrationRecord {
   id: string;
   eventId: EventId;
   childName: string;
-  participantName: string;
-  participantRole: ParticipantRole;
-  note: string;
   mine: boolean;
   createdAtMs: number;
   updatedAtMs: number;
   version: string;
 }
 
-export type RegistrationInput = Pick<RegistrationRecord, 'eventId' | 'childName' | 'participantName' | 'participantRole' | 'note'>;
+export type RegistrationInput = Pick<RegistrationRecord, 'eventId' | 'childName'>;
 
-export const VALIDATION_LIMITS = {
-  childNameMin: 1,
-  childNameMax: 20,
-  participantNameMin: 1,
-  participantNameMax: 32,
-  noteMax: 40,
-} as const;
+export const VALIDATION_LIMITS = { childNameMax: 20 } as const;
 
 export const HERO_IMAGE_PATH = './media/race.webp';
 
@@ -81,7 +68,6 @@ export const EVENT_CATEGORIES: EventCategory[] = [
         subtitle: '第一棒 · 萌宝灵活钻爬出发',
         maxSlots: 1,
         unit: '人',
-        defaultRole: 'child',
       },
       {
         id: 'relay_seed',
@@ -90,7 +76,6 @@ export const EVENT_CATEGORIES: EventCategory[] = [
         subtitle: '第二棒 · 稳稳播下希望种子',
         maxSlots: 1,
         unit: '人',
-        defaultRole: 'child',
       },
       {
         id: 'relay_harvest',
@@ -99,7 +84,6 @@ export const EVENT_CATEGORIES: EventCategory[] = [
         subtitle: '第三棒 · 快乐采摘满满五谷',
         maxSlots: 1,
         unit: '人',
-        defaultRole: 'child',
       },
       {
         id: 'relay_cart',
@@ -108,7 +92,6 @@ export const EVENT_CATEGORIES: EventCategory[] = [
         subtitle: '第四棒 · 小车稳稳运粮冲刺',
         maxSlots: 1,
         unit: '人',
-        defaultRole: 'child',
       },
       {
         id: 'relay_sugarcane',
@@ -117,7 +100,6 @@ export const EVENT_CATEGORIES: EventCategory[] = [
         subtitle: '第五棒 · 两位宝贝齐心扛甘蔗',
         maxSlots: 2,
         unit: '人',
-        defaultRole: 'child',
       },
     ],
   },
@@ -138,7 +120,6 @@ export const EVENT_CATEGORIES: EventCategory[] = [
         subtitle: '全班小勇士一二一二齐喊加油',
         maxSlots: null,
         unit: '人',
-        defaultRole: 'child',
       },
     ],
   },
@@ -159,7 +140,6 @@ export const EVENT_CATEGORIES: EventCategory[] = [
         subtitle: '和宝贝一起挑扁担跑接力',
         maxSlots: 8,
         unit: '组家庭',
-        defaultRole: 'family',
         isFamilyEvent: true,
       },
       {
@@ -169,16 +149,15 @@ export const EVENT_CATEGORIES: EventCategory[] = [
         subtitle: '和宝贝比比谁剥得又快又干净',
         maxSlots: 5,
         unit: '组家庭',
-        defaultRole: 'family',
         isFamilyEvent: true,
       },
     ],
   },
   {
     id: 'pk',
-    title: '教师 PK 家长',
+    title: '家长项目',
     summaryText: '共 16 人 · 大朋友欢乐对决',
-    description: '老师与家长同场竞技，把运动会气氛推向最高潮',
+    description: '家长们同场竞技，把运动会气氛推向最高潮',
     imagePath: './media/pk.webp',
     imageAlt: '彩色运动会三角旗与微笑毛毛虫绘本插画',
     accentHex: '#3578E5',
@@ -188,21 +167,17 @@ export const EVENT_CATEGORIES: EventCategory[] = [
         id: 'pk_snake',
         categoryId: 'pk',
         name: '贪吃蛇',
-        subtitle: '家长队与教师队趣味串联跑，可选择身份报名',
+        subtitle: '家长趣味串联跑',
         maxSlots: 8,
         unit: '人',
-        defaultRole: 'parent',
-        allowRoleChoice: true,
       },
       {
         id: 'pk_tug',
         categoryId: 'pk',
-        name: '家长 / 教师拔河',
-        subtitle: '力气与笑声齐飞的压轴拉锯战，可选择身份报名',
+        name: '家长拔河',
+        subtitle: '力气与笑声齐飞的压轴拉锯战',
         maxSlots: 8,
         unit: '人',
-        defaultRole: 'parent',
-        allowRoleChoice: true,
       },
     ],
   },
@@ -222,10 +197,3 @@ export const TOTAL_CAPPED_SLOTS = ALL_EVENTS.reduce(
   (sum, ev) => sum + (ev.maxSlots ?? 0),
   0
 );
-
-export const ROLE_LABELS: Record<ParticipantRole, string> = {
-  child: '宝贝',
-  family: '亲子家庭',
-  parent: '家长队',
-  teacher: '教师队',
-};

@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, ChevronDown, ClipboardList, Pencil, Search, Send, ShieldCheck, Trash2, UserRound } from 'lucide-react';
 import { explain } from '../board';
-import { EVENT_CATEGORIES, EVENT_MAP, ROLE_LABELS, type RegistrationRecord } from '../data/events';
-import { cleanText, eventSummary, formatWeChatSummary, match } from '../data/signup';
+import { EVENT_CATEGORIES, EVENT_MAP, type RegistrationRecord } from '../data/events';
+import { cleanText, fullName, eventSummary, formatWeChatSummary } from '../data/signup';
 import { blankProfile, type Profile } from '../utils/localProfile';
 import type { PickEvent } from './Events';
-import { Choice, Companions, CopyButton, ErrorMessage, EventIcon, Expand, SheetButton, Spinner, SwitchView } from './Shared';
+import { Progress, CopyButton, ErrorMessage, EventIcon, Expand, SheetButton, Spinner } from './Shared';
 
 interface RecordsProps {
   records: RegistrationRecord[];
@@ -43,9 +43,7 @@ export function Records({ records, onPick, editable, admin, onRemove }: RecordsP
             <div className="record">
               <div>
                 <h3><EventIcon id={event.id} />{event.name}</h3>
-                <p>{record.participantName}{(admin || event.allowRoleChoice) && ' · ' + ROLE_LABELS[record.participantRole]}</p>
-                {admin && record.childName !== record.participantName && <p>登记称呼 · {record.childName}</p>}
-                {record.note && <p className="remark">备注 · {record.note}</p>}
+                <p>{record.childName}</p>
                 {admin && <small>{new Date(record.createdAtMs).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })}</small>}
               </div>
               {canChange && <div className="record-actions">
@@ -87,15 +85,13 @@ export function Mine({ records, editable, onPick, onRemove, profile, saveProfile
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [confirm, setConfirm] = useState(false);
-  const [term, setTerm] = useState('');
   const mine = records.filter((r) => r.mine);
   const more = [...new Set(mine.map((row) => row.eventId))].filter((id) =>
     records.filter((r) => r.eventId === id).length < (EVENT_MAP[id].maxSlots ?? Infinity));
-  const matches = term.trim() ? records.filter((r) => match(r, term)) : [];
   const childName = cleanText(draft.childName);
-  const next = { ...draft, childName, teacherName: cleanText(draft.teacherName) };
-  const changed = draft.identityMode === 'parent' && profile.childName && childName && childName !== profile.childName;
-  const linked = changed ? mine.filter((r) => r.childName === profile.childName && r.participantRole !== 'teacher') : [];
+  const next = { childName };
+  const changed = profile.childName && childName && childName !== profile.childName;
+  const linked = changed ? mine.filter((r) => r.childName === profile.childName) : [];
   async function batch(which: 'clear' | 'rename') {
     setError(undefined);
     setBusy(true);
@@ -116,27 +112,19 @@ export function Mine({ records, editable, onPick, onRemove, profile, saveProfile
   return <div className="content-pair mine">
     <section className="panel card-panel">
       <div className="panel-heading"><h2><UserRound />我的报名名片</h2>
-        {(profile.childName || profile.teacherName) &&
+        {(profile.childName) &&
           <button className="subtle" onClick={() => { setDraft(blankProfile); saveProfile(blankProfile); }}>清除名片</button>}
       </div>
       <p className="desc">名片只存在本机，下次报名自动填好。</p>
       <fieldset className="form-stack" disabled={busy}>
-        <Choice label="选择身份" options={[['parent', '我是家长'], ['teacher', '我是老师']]}
-          value={draft.identityMode} onChange={(identityMode) => setDraft({ ...draft, identityMode })} />
-        <SwitchView id={draft.identityMode}>
-          {draft.identityMode === 'parent' ? <div className="form-stack">
-            <label>宝贝小名<input value={draft.childName} onChange={(e) => setDraft({ ...draft, childName: e.target.value })}
-              maxLength={20} autoComplete="off" placeholder="例如 乐乐" /></label>
-            <Companions value={draft.defaultCompanion} onChange={(defaultCompanion) => setDraft({ ...draft, defaultCompanion })} />
-          </div> : <label>老师称呼<input value={draft.teacherName} onChange={(e) => setDraft({ ...draft, teacherName: e.target.value })}
-            maxLength={32} autoComplete="off" placeholder="例如 王老师" /></label>}
-        </SwitchView>
+        <label>孩子全名<input value={draft.childName} onChange={(e) => { setDraft({ childName: e.target.value }); setError(undefined); }}
+          maxLength={20} autoComplete="off" placeholder="请输入孩子的真实姓名" /></label>
         <Expand show={editable && linked.length > 0}>
           <div className="warning"><p>要把「{profile.childName}」已报的 {linked.length} 项也改成「{childName}」吗？</p>
             <button className="soft wide" onClick={() => batch('rename')}>同步修改 {linked.length} 项报名</button>
           </div>
         </Expand>
-        <button className="primary wide" onClick={() => saveProfile(next)}>{busy ? <Spinner /> : <Check />}{linked.length ? '仅保存名片' : '保存名片'}</button>
+        <button className="primary wide" onClick={() => { try { saveProfile({ childName: fullName(childName) }); } catch (e) { setError(explain(e)); } }}>{busy ? <Spinner /> : <Check />}{linked.length ? '仅保存名片' : '保存名片'}</button>
         <ErrorMessage message={error} />
       </fieldset>
     </section>
@@ -149,7 +137,7 @@ export function Mine({ records, editable, onPick, onRemove, profile, saveProfile
           <Records records={mine} editable={editable} onPick={onPick} onRemove={onRemove} />
           {editable && more.length > 0 && <div className="other-family">
             <button className="subtle" aria-expanded={addFamily} onClick={() => setAddFamily(!addFamily)}>
-              为其他家人报名<ChevronDown className={addFamily ? 'up' : ''} />
+              为另一个孩子报名<ChevronDown className={addFamily ? 'up' : ''} />
             </button>
             <Expand show={addFamily}>{more.map((id) => <SheetButton className="soft" key={id}
               onClick={() => onPick(EVENT_MAP[id], undefined, true)}><EventIcon id={id} />{EVENT_MAP[id].name}</SheetButton>)}
@@ -169,15 +157,7 @@ export function Mine({ records, editable, onPick, onRemove, profile, saveProfile
           <button className="soft" onClick={go}>去挑选项目</button>
         </div>}
       </section>
-      <section className="panel lookup-panel">
-        <h2>查找接龙</h2>
-        <p className="desc">换了手机或入口，可按称呼查找。修改请用原浏览器打开原链接，或请管理员帮忙。</p>
-        <SearchField value={term} change={setTerm} hint="输入小名、称呼或项目" />
-        <Expand show={Boolean(term.trim())}>
-          {matches.length ? <Records records={matches} editable={editable} onPick={onPick} /> :
-            <p className="help">{synced ? '没有找到相符的报名记录。' : '暂时无法查询，请重新连接。'}</p>}
-        </Expand>
-      </section>
+
     </div>
   </div>;
 }
@@ -192,14 +172,14 @@ export function Summary({ records, preview, synced }: { records: RegistrationRec
       {synced && <div><CopyButton label="复制接龙名单" text={summary} /></div>}
     </div>
     {synced ? <>
-      <p className="desc">{preview ? '仅为本机试填，非正式名单。' : '只展示称呼和队伍，复制到群里也不含备注。'}</p>
+      <p className="desc">{preview ? '仅为本机试填，非正式名单。' : '只统计报名人数，复制到群里也不含姓名。'}</p>
       {EVENT_CATEGORIES.map((group) => <section className="summary-group" key={group.id}>
         <h3 style={{ backgroundColor: group.softTintBg }}>{group.title}</h3>
         <ul>{group.events.map((event) => {
-          const { names, count } = eventSummary(records, event);
+          const { count } = eventSummary(records, event);
           return <li key={event.id}>
             <EventIcon id={event.id} />
-            <div><strong>{event.name}</strong>{names && <p>{names}</p>}</div>
+            <div><strong>{event.name}</strong><Progress name={event.name} count={records.filter(r => r.eventId === event.id).length} max={event.maxSlots} /></div>
             <small>{count}</small>
           </li>;
         })}</ul>
